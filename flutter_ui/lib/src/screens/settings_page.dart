@@ -24,6 +24,7 @@ class _SettingsPageState extends State<SettingsPage> with WidgetsBindingObserver
   String? _persistedCountryCode;
   String? _countryError;
   bool _loading = true;
+  bool _hasLoadedSettings = false;
   String? _saving;
   String? _error;
   int _settingsGeneration = 0;
@@ -45,7 +46,10 @@ class _SettingsPageState extends State<SettingsPage> with WidgetsBindingObserver
     try {
       final values = await widget.gateway.loadSettings();
       if (!mounted || generation != _settingsGeneration) return;
-      setState(() => _settings = values);
+      setState(() {
+        _settings = values;
+        _hasLoadedSettings = true;
+      });
     } catch (_) {
       if (mounted && generation == _settingsGeneration) {
         setState(() => _error =
@@ -359,7 +363,7 @@ class _SettingsPageState extends State<SettingsPage> with WidgetsBindingObserver
           color: WaPalette.muted, fontSize: 11.5,
         )),
         value: _settings[keyName] ?? false,
-        onChanged: _saving == null && _settings.containsKey(keyName)
+        onChanged: !_loading && _error == null && _saving == null && _settings.containsKey(keyName)
             ? (next) => _change(keyName, next)
             : null,
         activeTrackColor: WaPalette.accent,
@@ -370,10 +374,10 @@ class _SettingsPageState extends State<SettingsPage> with WidgetsBindingObserver
 
   @override
   Widget build(BuildContext context) {
-    if (_loading) {
+    if (_loading && !_hasLoadedSettings) {
       return const WaFeedback(message: 'جاري قراءة الإعدادات', loading: true);
     }
-    if (_error != null) {
+    if (_error != null && !_hasLoadedSettings) {
       return Column(
         children: [
           Expanded(child: WaFeedback(message: _error!, onRetry: _load)),
@@ -391,6 +395,7 @@ class _SettingsPageState extends State<SettingsPage> with WidgetsBindingObserver
       );
     }
     return ListView(
+      key: const Key('settings_list'),
       padding: const EdgeInsets.fromLTRB(12, 8, 12, 24),
       children: [
         const WaSectionHeader(
@@ -398,6 +403,15 @@ class _SettingsPageState extends State<SettingsPage> with WidgetsBindingObserver
           subtitle: 'تخصيص والتحكم في التطبيق',
         ),
         const SizedBox(height: 6),
+        if (_loading) ...[
+          const LinearProgressIndicator(),
+          const SizedBox(height: 8),
+        ],
+        if (_error != null) ...[
+          Text(_error!, style: const TextStyle(color: WaPalette.red)),
+          TextButton(onPressed: _load, child: const Text('إعادة المحاولة')),
+          const SizedBox(height: 8),
+        ],
         _accountCard(),
         const SizedBox(height: 8),
         _countryCodeCard(),
@@ -453,7 +467,7 @@ class _SettingsPageState extends State<SettingsPage> with WidgetsBindingObserver
         ),
         const SizedBox(height: 12),
         OutlinedButton.icon(
-          onPressed: () {
+          onPressed: _loading || _saving != null ? null : () {
             _refreshAccount();
             _load();
             _loadCountryCode();

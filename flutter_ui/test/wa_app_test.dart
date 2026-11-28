@@ -15,6 +15,7 @@ class FixtureGateway implements LeadGateway {
   int auditExportCalls = 0;
   int returnToNativeCalls = 0;
   int nativeLoginCalls = 0;
+  int accountInfoCalls = 0;
   AccessState accessState = const AccessState(
     allowed: false,
     message: 'سجّل الدخول لعرض عملائك',
@@ -133,7 +134,9 @@ class FixtureGateway implements LeadGateway {
   }
 
   @override
-  Future<AccountInfo> loadAccountInfo() async => const AccountInfo(
+  Future<AccountInfo> loadAccountInfo() async {
+    accountInfoCalls++;
+    return const AccountInfo(
         email: 'test@example.com',
         accountNumber: 'OMX-TEST',
         role: 'مستخدم',
@@ -141,6 +144,7 @@ class FixtureGateway implements LeadGateway {
         licenseMessage: 'الحساب نشط ومفعل',
         canSaveContacts: true,
       );
+  }
 
   @override
   Future<void> returnToNative() async { returnToNativeCalls++; }
@@ -767,7 +771,13 @@ void main() {
     await tester.ensureVisible(discard);
     await tester.tap(discard);
     await tester.pumpAndSettle();
+    final settingsScroll = find.descendant(
+      of: find.byKey(const Key('settings_list')),
+      matching: find.byType(Scrollable),
+    ).first;
+    await tester.scrollUntilVisible(input, -180, scrollable: settingsScroll);
     expect(tester.widget<TextField>(input).controller?.text, '+967');
+    expect(tester.takeException(), isNull);
     expect(gateway.changedCountryCodes, isEmpty);
   });
 
@@ -777,12 +787,21 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('الإعدادات').last);
     await tester.pumpAndSettle();
+    final before = gateway.accountInfoCalls;
+    final scroll = find.descendant(
+      of: find.byKey(const Key('settings_list')),
+      matching: find.byType(Scrollable),
+    ).first;
     final refresh = find.text('تحديث حالة الإعدادات');
-    await tester.scrollUntilVisible(refresh, 240, scrollable: find.byType(Scrollable).first);
+    await tester.scrollUntilVisible(refresh, 240, scrollable: scroll);
     await tester.tap(refresh);
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
-    expect(find.byKey(const Key('account_license_card')), findsOneWidget);
+    expect(gateway.accountInfoCalls, before + 1);
+    final account = find.byKey(const Key('account_license_card'));
+    await tester.scrollUntilVisible(account, -240, scrollable: scroll);
+    expect(account, findsOneWidget);
+    expect(find.text('نشط'), findsOneWidget);
   });
 
 }
