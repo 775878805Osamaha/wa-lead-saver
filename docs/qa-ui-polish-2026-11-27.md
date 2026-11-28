@@ -30,3 +30,9 @@ Follow-up changes only presentation and duplicate launch protection: dashboard u
 Run 46201050566 passed on d49b3dfbbd82b0f6f97e8ff9523fc1201a81f314: 41 Flutter tests, native tests, signed APK + DEX, two cold starts, guest login handoff/cancel/recheck. Artifact 15285274008; diagnostics 15284769755.
 
 Next candidate makes native bridge top-level response validation strict and requires explicit ok:true on existing void operations, matching the Kotlin router and host. No automatic retries of writes. A malformed reply does not establish that a write did or did not commit. Adds a 20-second timeout on read-only access verification; expired results cannot unlock UI and the user can retry. Five regression tests cover malformed replies, acknowledgements, argument parity, error propagation and timeout/late results. No changes to collection capabilities, native authorization policy, database or production. Tests pending.
+
+## Verified 46-test baseline and stricter read contracts
+
+Run 46202301502 succeeded on 41acf2ef7b04695d163f9c7134612bb3e656f674: all 46 Flutter tests, Kotlin tests, APK signature and DEX check, two real cold starts, guest login handoff/cancel/recheck. APK artifact 15285893811, diagnostics 15286138010.
+
+Next candidate rejects missing or invalid overview counts, malformed pagination envelopes, invalid record IDs and non-boolean settings responses. Confirmed empty lists and zero counts remain valid. Error copy distinguishes an unconfirmed write from a proven rollback, since a response failure may occur after a committed operation. No new writes, permissions, data collection or authentication changes. Three added contract tests; verification pending.

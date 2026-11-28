@@ -71,7 +71,7 @@ class _SettingsPageState extends State<SettingsPage> with WidgetsBindingObserver
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('لم يتم حفظ الإعداد؛ بقيت القيمة السابقة')),
+        const SnackBar(content: Text('تعذر تأكيد حفظ الإعداد؛ حدّث الإعدادات للتحقق')),
       );
     } finally {
       if (mounted) setState(() => _saving = null);
@@ -133,7 +133,7 @@ class _SettingsPageState extends State<SettingsPage> with WidgetsBindingObserver
       );
     } catch (_) {
       if (mounted) {
-        setState(() => _countryError = 'تعذر حفظ الرمز؛ بقي الإعداد السابق');
+        setState(() => _countryError = 'تعذر تأكيد حفظ الرمز؛ حدّث الإعدادات للتحقق');
       }
     } finally {
       if (mounted) setState(() => _countrySaving = false);

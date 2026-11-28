@@ -99,7 +99,7 @@ class _HistoryPageViewState extends State<HistoryPageView> with WidgetsBindingOb
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('تعذر تصدير السجل؛ العملية غير متاحة في المعاينة')),
+        const SnackBar(content: Text('تعذر تأكيد تصدير السجل؛ تحقق من النتيجة ثم أعد المحاولة عند الحاجة')),
       );
     } finally {
       if (mounted) setState(() => _actionInProgress = false);
@@ -145,7 +145,7 @@ class _HistoryPageViewState extends State<HistoryPageView> with WidgetsBindingOb
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('تعذر مسح السجل؛ لم يتم حذف بياناتك')),
+        const SnackBar(content: Text('تعذر تأكيد مسح السجل؛ حدّث القائمة للتحقق من النتيجة')),
       );
     } finally {
       if (mounted) setState(() => _actionInProgress = false);

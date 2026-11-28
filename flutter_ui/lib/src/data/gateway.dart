@@ -251,9 +251,44 @@ class NativeLeadGateway implements LeadGateway {
     }
   }
 
+  int _requiredCount(Map<String, dynamic> data, String key) {
+    final value = data[key];
+    if (value is! int || value < 0) {
+      throw StateError('Invalid native count: $key');
+    }
+    return value;
+  }
+
+  Map<String, dynamic> _validatePage(Map<String, dynamic> data) {
+    _requiredCount(data, 'total');
+    final items = data['items'];
+    final more = data['hasMore'];
+    final cursor = data['nextCursor'];
+    if (items is! List || more is! bool ||
+        (cursor != null && cursor is! String) ||
+        (more && (items.isEmpty || cursor is! String || cursor.trim().isEmpty))) {
+      throw StateError('Invalid native page');
+    }
+    for (final item in items) {
+      if (item is! Map || item.keys.any((key) => key is! String) ||
+          item['id'] is! int || (item['id'] as int) <= 0) {
+        throw StateError('Invalid native record');
+      }
+    }
+    return data;
+  }
+
   @override
-  Future<DashboardSummary> loadOverview() async =>
-      DashboardSummary.fromMap(await _invoke('getOverview'));
+  Future<DashboardSummary> loadOverview() async {
+    final data = await _invoke('getOverview');
+    for (final key in ['total', 'saved', 'review']) {
+      _requiredCount(data, key);
+    }
+    if (data['monitoringActive'] is! bool) {
+      throw StateError('Invalid native overview state');
+    }
+    return DashboardSummary.fromMap(data);
+  }
 
   @override
   Future<LeadPage> loadLeads({
@@ -262,29 +297,32 @@ class NativeLeadGateway implements LeadGateway {
     String? cursor,
     int limit = 40,
     bool reviewOnly = false,
-  }) async => LeadPage.fromMap(await _invoke('getLeads', {
+  }) async => LeadPage.fromMap(_validatePage(await _invoke('getLeads', {
         'query': query,
         'status': status,
         'cursor': cursor,
         'limit': limit,
         'reviewOnly': reviewOnly,
-      }));
+      })));
 
   @override
   Future<HistoryPage> loadHistory({
     String filter = 'ALL',
     String? cursor,
     int limit = 60,
-  }) async => HistoryPage.fromMap(await _invoke('getHistory', {
+  }) async => HistoryPage.fromMap(_validatePage(await _invoke('getHistory', {
         'filter': filter,
         'cursor': cursor,
         'limit': limit,
-      }));
+      })));
 
   @override
   Future<Map<String, bool>> loadSettings() async {
     final result = await _invoke('getSettings');
-    return result.map((key, val) => MapEntry(key, val == true));
+    if (result.isEmpty || result.values.any((value) => value is! bool)) {
+      throw StateError('Invalid native settings');
+    }
+    return result.map((key, val) => MapEntry(key, val as bool));
   }
 
   @override

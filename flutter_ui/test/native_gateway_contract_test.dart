@@ -46,4 +46,38 @@ void main() {
     await expectLater(gateway.loadOverview(),
       throwsA(isA<PlatformException>().having((e) => e.code, 'code', 'AUTH_REQUIRED')));
   });
+  test('incomplete overview is not rendered as zero counts', () async {
+    messenger.setMockMethodCallHandler(channel, (_) async => {'total': 0});
+    await expectLater(gateway.loadOverview(), throwsStateError);
+    messenger.setMockMethodCallHandler(channel, (_) async => {
+      'total': 0, 'saved': 0, 'review': 0, 'monitoringActive': false,
+    });
+    expect((await gateway.loadOverview()).total, 0);
+  });
+
+  test('malformed pages do not become empty lists or invalid record IDs', () async {
+    for (final response in [
+      <String, Object?>{},
+      {'total': 1, 'items': [], 'hasMore': true},
+      {'total': 1, 'items': ['broken'], 'hasMore': false},
+      {'total': 1, 'items': [{'id': 0}], 'hasMore': false},
+    ]) {
+      messenger.setMockMethodCallHandler(channel, (_) async => response);
+      await expectLater(gateway.loadLeads(), throwsStateError);
+      await expectLater(gateway.loadHistory(), throwsStateError);
+    }
+    messenger.setMockMethodCallHandler(channel, (_) async => {
+      'total': 0, 'items': [], 'hasMore': false, 'nextCursor': null,
+    });
+    expect((await gateway.loadLeads()).items, isEmpty);
+    expect((await gateway.loadHistory()).items, isEmpty);
+  });
+
+  test('invalid settings are not silently converted into false flags', () async {
+    messenger.setMockMethodCallHandler(channel, (_) async => {'autoSaveLeads': 'true'});
+    await expectLater(gateway.loadSettings(), throwsStateError);
+    messenger.setMockMethodCallHandler(channel, (_) async => {'autoSaveLeads': false});
+    expect(await gateway.loadSettings(), {'autoSaveLeads': false});
+  });
+
 }

@@ -292,7 +292,7 @@ class _LeadsPageState extends State<LeadsPage> with WidgetsBindingObserver {
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('تعذر تحديث حالة العميل، لم يُحفظ التغيير')),
+        const SnackBar(content: Text('تعذر تأكيد تحديث حالة العميل؛ حدّث القائمة للتحقق')),
       );
     }
   }
@@ -314,7 +314,7 @@ class _LeadsPageState extends State<LeadsPage> with WidgetsBindingObserver {
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('تعذر حفظ الملاحظات؛ لم تُحدّث البيانات')),
+        const SnackBar(content: Text('تعذر تأكيد حفظ الملاحظات؛ حدّث القائمة للتحقق')),
       );
     }
   }
@@ -338,7 +338,7 @@ class _LeadsPageState extends State<LeadsPage> with WidgetsBindingObserver {
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('تعذر تعديل اسم العميل؛ لم يتغير السجل')),
+        const SnackBar(content: Text('تعذر تأكيد تعديل الاسم؛ حدّث القائمة للتحقق')),
       );
     }
   }
