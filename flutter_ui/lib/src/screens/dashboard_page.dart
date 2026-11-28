@@ -25,6 +25,7 @@ class DashboardPage extends StatefulWidget {
 class _DashboardPageState extends State<DashboardPage> with WidgetsBindingObserver {
   late Future<DashboardSummary> _overview;
   bool _exporting = false;
+  bool _openingTool = false;
 
   @override
   void initState() {
@@ -74,6 +75,8 @@ class _DashboardPageState extends State<DashboardPage> with WidgetsBindingObserv
   }
 
   Future<void> _openNativeTool(String tool) async {
+    if (_openingTool) return;
+    setState(() => _openingTool = true);
     try {
       await widget.gateway.openNativeTool(tool);
     } catch (_) {
@@ -81,6 +84,8 @@ class _DashboardPageState extends State<DashboardPage> with WidgetsBindingObserv
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('الأداة غير متاحة في هذه النسخة')),
       );
+    } finally {
+      if (mounted) setState(() => _openingTool = false);
     }
   }
 
@@ -149,8 +154,8 @@ class _DashboardPageState extends State<DashboardPage> with WidgetsBindingObserv
                   children: [
                     Expanded(child: _Shortcut(
                       icon: Icons.file_download_outlined,
-                      text: 'تصدير CSV',
-                      onTap: _exportHistory,
+                      text: _exporting ? 'جارٍ التصدير' : 'تصدير CSV',
+                      onTap: _exporting ? null : _exportHistory,
                     )),
                     const SizedBox(width: 7),
                     Expanded(child: _Shortcut(
@@ -160,20 +165,23 @@ class _DashboardPageState extends State<DashboardPage> with WidgetsBindingObserv
                     )),
                     const SizedBox(width: 7),
                     Expanded(child: _Shortcut(
-                      icon: Icons.photo_camera_outlined,
-                      text: 'التقاط من الكاميرا',
+                      icon: Icons.edit_note_outlined,
+                      text: 'إدخال الأرقام',
                       color: const Color(0xFF3879CF),
-                      onTap: () => _openNativeTool('camera'),
+                      onTap: _openingTool ? null : () => _openNativeTool('camera'),
                     )),
                     const SizedBox(width: 7),
                     Expanded(child: _Shortcut(
-                      icon: Icons.document_scanner_outlined,
-                      text: 'فحص ومزامنة',
+                      icon: Icons.content_paste_outlined,
+                      text: 'إدخال نص',
                       color: const Color(0xFF804CCB),
-                      onTap: () => _openNativeTool('scan'),
+                      onTap: _openingTool ? null : () => _openNativeTool('scan'),
                     )),
                   ],
                 ),
+                const SizedBox(height: 8),
+                const Text('قراءة الصور غير متاحة حاليًا؛ الأدوات المتاحة تعتمد على الإدخال اليدوي.',
+                  style: TextStyle(fontSize: 12, color: WaPalette.muted)),
                 const SizedBox(height: 14),
                 Card(
                   child: ListTile(
@@ -342,7 +350,7 @@ class _Shortcut extends StatelessWidget {
   });
   final IconData icon;
   final String text;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
   final Color color;
 
   @override
@@ -357,7 +365,7 @@ class _Shortcut extends StatelessWidget {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(icon, color: color, size: 25),
+              Icon(icon, color: onTap == null ? WaPalette.muted : color, size: 25),
               const SizedBox(height: 8),
               Text(text,
                 maxLines: 2,

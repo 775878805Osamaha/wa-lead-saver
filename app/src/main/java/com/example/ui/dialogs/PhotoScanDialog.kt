@@ -346,7 +346,7 @@ fun PhotoScanDialog(
                                     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                                     val clip = ClipData.newPlainText("Phone Number", item.phoneNumber)
                                     clipboard.setPrimaryClip(clip)
-                                    Toast.makeText(context, "Copied ${item.phoneNumber}", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, if (qaNativePalette.light) "تم نسخ الرقم" else "Copied ${item.phoneNumber}", Toast.LENGTH_SHORT).show()
                                 }
                             )
                         }

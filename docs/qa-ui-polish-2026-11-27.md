@@ -18,3 +18,9 @@ Separate stacked branch from fc484809f4601d2c096d72f36aa2ae7673c34183 to preserv
 ## Second follow-up: 46086374137
 
 Native tests and Flutter analyzer passed. Flutter 39 passed / 2 failed. The earlier setState Future assertion no longer appears; both remaining errors are missing lazily built ListView elements after scrolling (country field after discard, account card after footer refresh). Tests now scroll back to the actual target and retain the original assertions, also measuring the account fetch call count. Settings keep the existing scroll view mounted during refresh, disable stale setting writes and display refresh/error state. Initial load and initial failure still have dedicated screens. This is a candidate change until CI verifies it. AuthenticatedGate intentionally disposes protected UI during revalidation, so preserving an unsaved draft across authenticated revalidation is not yet verified. No changes to authentication, permissions, storage or production.
+
+## Verified baseline and tool UI follow-up
+
+Run 46196543362 succeeded on exact head 22bdf0714d46fd74e8bb6a3f03f657b28b0b76d4; 41 Flutter tests passed, Kotlin/Room passed, signed APK and DEX validation passed, two cold starts and real guest login handoff/cancellation/recheck succeeded. Verified APK artifact 15284023098, diagnostics 15284401425. No successful authenticated account test or Samsung ARM test claimed.
+
+Follow-up changes only presentation and duplicate launch protection: dashboard uses truthful manual input labels rather than promising camera OCR or synchronization; visible export and tool busy states; Arabic native input/help dialogs and QA RTL; scrollable native dialogs for small screens. Existing tool identifiers, authentication, data and permission logic remain unchanged. The existing dispatch regression asserts accurate labels and the OCR limitation. Candidate must pass existing build/runtime gates. OCR and licensed fonts remain outstanding.

@@ -386,7 +386,7 @@ void main() {
     expect(gateway.auditExportCalls, 1);
   });
 
-  testWidgets('camera and scan actions dispatch to native Kotlin tools', (tester) async {
+  testWidgets('manual input shortcuts dispatch existing native tools without promising OCR', (tester) async {
     // This tests action dispatch, not scrolling: give the quick-action
     // row adequate vertical room so taps cannot hit the bottom navbar.
     tester.view.physicalSize = const Size(420, 1000);
@@ -396,15 +396,17 @@ void main() {
     final gateway = FixtureGateway();
     await tester.pumpWidget(WaLeadSaverApp(gateway: gateway));
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('التقاط من الكاميرا'));
-    await tester.tap(find.text('التقاط من الكاميرا'));
+    await tester.ensureVisible(find.text('إدخال الأرقام'));
+    await tester.tap(find.text('إدخال الأرقام'));
     await tester.pumpAndSettle();
     expect(gateway.openedNativeTools, contains('camera'));
 
-    await tester.ensureVisible(find.text('فحص ومزامنة'));
-    await tester.tap(find.text('فحص ومزامنة'));
+    await tester.ensureVisible(find.text('إدخال نص'));
+    await tester.tap(find.text('إدخال نص'));
     await tester.pumpAndSettle();
     expect(gateway.openedNativeTools, contains('scan'));
+    expect(find.textContaining('قراءة الصور غير متاحة حاليًا'), findsOneWidget);
+    expect(find.text('التقاط من الكاميرا'), findsNothing);
   });
 
   testWidgets('account card exposes license but no credentials, and returns to native', (tester) async {

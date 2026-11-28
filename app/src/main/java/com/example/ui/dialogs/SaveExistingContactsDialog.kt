@@ -2,6 +2,8 @@ package com.example.ui.dialogs
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -75,13 +77,13 @@ fun SaveExistingContactsDialog(
                 Spacer(modifier = Modifier.width(10.dp))
                 Column {
                     Text(
-                        text = "Save Existing Contacts",
+                        text = (if (qaNativePalette.light) "إدخال نص يدوي" else "Save Existing Contacts"),
                         color = qaNativePalette.ink,
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Bold
                     )
                     Text(
-                        text = "Scan chats & group members",
+                        text = (if (qaNativePalette.light) "إدخال الأرقام المصرح بها" else "Scan chats & group members"),
                         color = qaNativePalette.secondary,
                         fontSize = 12.sp
                     )
@@ -90,7 +92,7 @@ fun SaveExistingContactsDialog(
         },
         text = {
             Column(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = if (qaNativePalette.light) Modifier.fillMaxWidth().verticalScroll(rememberScrollState()) else Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Box(
@@ -111,7 +113,7 @@ fun SaveExistingContactsDialog(
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = "Extract unsaved contact numbers from WhatsApp group chat logs, exported .txt files, or pasted member messages.",
+                            text = (if (qaNativePalette.light) "ألصق النص الذي تملك إذنًا باستخدامه. لا تقرأ هذه الأداة المحادثات أو الملفات تلقائيًا." else "Extract unsaved contact numbers from WhatsApp group chat logs, exported .txt files, or pasted member messages."),
                             fontSize = 12.sp,
                             color = qaNativePalette.ink,
                             lineHeight = 16.sp
@@ -164,7 +166,7 @@ fun SaveExistingContactsDialog(
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = "Paste Chat / Members Text",
+                            text = (if (qaNativePalette.light) "إدخال النص" else "Paste Chat / Members Text"),
                             color = qaNativePalette.teal,
                             fontWeight = FontWeight.Bold
                         )
@@ -177,8 +179,8 @@ fun SaveExistingContactsDialog(
                             .fillMaxWidth()
                             .heightIn(min = 120.dp)
                             .testTag("input_group_text"),
-                        label = { Text("Paste Chat / Participant List") },
-                        placeholder = { Text("Paste exported WhatsApp chat (.txt) or member numbers...") },
+                        label = { Text((if (qaNativePalette.light) "النص المدخل" else "Paste Chat / Participant List")) },
+                        placeholder = { Text((if (qaNativePalette.light) "ألصق النص المصرح باستخدامه هنا" else "Paste exported WhatsApp chat (.txt) or member numbers...")) },
                         shape = RoundedCornerShape(12.dp)
                     )
 
@@ -196,7 +198,7 @@ fun SaveExistingContactsDialog(
                         colors = ButtonDefaults.buttonColors(containerColor = qaNativePalette.teal)
                     ) {
                         Text(
-                            text = "Extract Unsaved Numbers",
+                            text = (if (qaNativePalette.light) "مراجعة الأرقام" else "Extract Unsaved Numbers"),
                             fontWeight = FontWeight.Bold
                         )
                     }
@@ -206,7 +208,7 @@ fun SaveExistingContactsDialog(
                         modifier = Modifier.align(Alignment.CenterHorizontally)
                     ) {
                         Text(
-                            text = "Back to options",
+                            text = (if (qaNativePalette.light) "العودة إلى الخيارات" else "Back to options"),
                             color = qaNativePalette.secondary,
                             fontSize = 13.sp
                         )
@@ -221,7 +223,7 @@ fun SaveExistingContactsDialog(
                 modifier = Modifier.testTag("button_close_group_dialog")
             ) {
                 Text(
-                    text = "Close",
+                    text = (if (qaNativePalette.light) "إغلاق" else "Close"),
                     color = qaNativePalette.secondary
                 )
             }
