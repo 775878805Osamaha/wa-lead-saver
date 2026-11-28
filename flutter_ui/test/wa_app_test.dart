@@ -15,6 +15,7 @@ class FixtureGateway implements LeadGateway {
   int auditExportCalls = 0;
   int returnToNativeCalls = 0;
   int nativeLoginCalls = 0;
+  int accountInfoCalls = 0;
   AccessState accessState = const AccessState(
     allowed: false,
     message: 'سجّل الدخول لعرض عملائك',
@@ -133,7 +134,9 @@ class FixtureGateway implements LeadGateway {
   }
 
   @override
-  Future<AccountInfo> loadAccountInfo() async => const AccountInfo(
+  Future<AccountInfo> loadAccountInfo() async {
+    accountInfoCalls++;
+    return const AccountInfo(
         email: 'test@example.com',
         accountNumber: 'OMX-TEST',
         role: 'مستخدم',
@@ -141,6 +144,7 @@ class FixtureGateway implements LeadGateway {
         licenseMessage: 'الحساب نشط ومفعل',
         canSaveContacts: true,
       );
+  }
 
   @override
   Future<void> returnToNative() async { returnToNativeCalls++; }
@@ -382,7 +386,7 @@ void main() {
     expect(gateway.auditExportCalls, 1);
   });
 
-  testWidgets('camera and scan actions dispatch to native Kotlin tools', (tester) async {
+  testWidgets('manual input shortcuts dispatch existing native tools without promising OCR', (tester) async {
     // This tests action dispatch, not scrolling: give the quick-action
     // row adequate vertical room so taps cannot hit the bottom navbar.
     tester.view.physicalSize = const Size(420, 1000);
@@ -392,15 +396,17 @@ void main() {
     final gateway = FixtureGateway();
     await tester.pumpWidget(WaLeadSaverApp(gateway: gateway));
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('التقاط من الكاميرا'));
-    await tester.tap(find.text('التقاط من الكاميرا'));
+    await tester.ensureVisible(find.text('إدخال الأرقام'));
+    await tester.tap(find.text('إدخال الأرقام'));
     await tester.pumpAndSettle();
     expect(gateway.openedNativeTools, contains('camera'));
 
-    await tester.ensureVisible(find.text('فحص ومزامنة'));
-    await tester.tap(find.text('فحص ومزامنة'));
+    await tester.ensureVisible(find.text('إدخال نص'));
+    await tester.tap(find.text('إدخال نص'));
     await tester.pumpAndSettle();
     expect(gateway.openedNativeTools, contains('scan'));
+    expect(find.textContaining('قراءة الصور غير متاحة حاليًا'), findsOneWidget);
+    expect(find.text('التقاط من الكاميرا'), findsNothing);
   });
 
   testWidgets('account card exposes license but no credentials, and returns to native', (tester) async {
@@ -747,6 +753,130 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('نتيجة حديثة'), findsOneWidget);
     expect(find.text('نتيجة قديمة'), findsNothing);
+  });
+
+  testWidgets('unsaved country code survives resume and can be discarded', (tester) async {
+    final gateway = FixtureGateway();
+    await tester.pumpWidget(WaLeadSaverApp(gateway: gateway));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('الإعدادات').last);
+    await tester.pumpAndSettle();
+    final input = find.byKey(const Key('country_code_input'));
+    await tester.ensureVisible(input);
+    await tester.enterText(input, '+966');
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(input).controller?.text, '+966');
+    expect(gateway.changedCountryCodes, isEmpty);
+    final discard = find.byKey(const Key('discard_country_code'));
+    await tester.ensureVisible(discard);
+    await tester.tap(discard);
+    await tester.pumpAndSettle();
+    final settingsScroll = find.descendant(
+      of: find.byKey(const Key('settings_list')),
+      matching: find.byType(Scrollable),
+    ).first;
+    await tester.scrollUntilVisible(input, -180, scrollable: settingsScroll);
+    expect(tester.widget<TextField>(input).controller?.text, '+967');
+    expect(tester.takeException(), isNull);
+    expect(gateway.changedCountryCodes, isEmpty);
+  });
+
+  testWidgets('explicit settings refresh uses a synchronous state callback', (tester) async {
+    final gateway = FixtureGateway();
+    await tester.pumpWidget(WaLeadSaverApp(gateway: gateway));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('الإعدادات').last);
+    await tester.pumpAndSettle();
+    final before = gateway.accountInfoCalls;
+    final scroll = find.descendant(
+      of: find.byKey(const Key('settings_list')),
+      matching: find.byType(Scrollable),
+    ).first;
+    final refresh = find.text('تحديث حالة الإعدادات');
+    await tester.scrollUntilVisible(refresh, 240, scrollable: scroll);
+    await tester.tap(refresh);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(gateway.accountInfoCalls, before + 1);
+    final account = find.byKey(const Key('account_license_card'));
+    await tester.scrollUntilVisible(account, -240, scrollable: scroll);
+    expect(account, findsOneWidget);
+    expect(find.text('نشط'), findsOneWidget);
+  });
+
+  testWidgets('hung access verification times out without unlocking on late success', (tester) async {
+    final gateway = DelayedAccessGateway()..pending = Completer<AccessState>();
+    await tester.pumpWidget(WaLeadSaverApp(
+      gateway: gateway, requiresAuthentication: true,
+    ));
+    await tester.pump();
+    expect(find.byType(WaAppShell), findsNothing);
+    await tester.pump(const Duration(seconds: 21));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('استغرق التحقق من الحساب وقتًا طويلًا'), findsOneWidget);
+    expect(find.byKey(const Key('recheck_access')), findsOneWidget);
+    gateway.pending!.complete(const AccessState(allowed: true, message: 'late'));
+    await tester.pumpAndSettle();
+    expect(find.byType(WaAppShell), findsNothing);
+    expect(gateway.dashboardCalls, 0);
+    gateway.pending = null;
+    gateway.accessState = const AccessState(allowed: true, message: 'verified');
+    await tester.tap(find.byKey(const Key('recheck_access')));
+    await tester.pumpAndSettle();
+    expect(find.byType(WaAppShell), findsOneWidget);
+  });
+
+  testWidgets('revalidation dismisses customer detail overlay before revoked result', (tester) async {
+    final gateway = DelayedAccessGateway()
+      ..accessState = const AccessState(allowed: true, message: 'مفعل');
+    await tester.pumpWidget(WaLeadSaverApp(
+      gateway: gateway, requiresAuthentication: true,
+    ));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('العملاء').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('عميل تجريبي').first);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('lead_status_options')), findsOneWidget);
+    gateway.pending = Completer<AccessState>();
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pump();
+    expect(find.byKey(const Key('lead_status_options')), findsNothing);
+    expect(find.text('عميل تجريبي'), findsNothing);
+    expect(find.byKey(const Key('flutter_login_gate')), findsOneWidget);
+    gateway.pending!.complete(const AccessState(allowed: false, message: 'انتهت الجلسة'));
+    await tester.pumpAndSettle();
+    expect(find.byType(WaAppShell), findsNothing);
+    expect(gateway.updatedLeadStatuses, isEmpty);
+  });
+
+  testWidgets('revalidation cancels an open name editor without submitting draft', (tester) async {
+    final gateway = DelayedAccessGateway()
+      ..accessState = const AccessState(allowed: true, message: 'مفعل');
+    await tester.pumpWidget(WaLeadSaverApp(
+      gateway: gateway, requiresAuthentication: true,
+    ));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('العملاء').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('عميل تجريبي').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('edit_customer_name_button')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('edit_customer_name')), 'مسودة غير محفوظة');
+    gateway.pending = Completer<AccessState>();
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pump();
+    expect(find.byKey(const Key('edit_customer_name')), findsNothing);
+    gateway.pending!.complete(const AccessState(allowed: false, message: 'انتهت الجلسة'));
+    await tester.pumpAndSettle();
+    expect(gateway.updatedLeadNames, isEmpty);
+    expect(find.text('مسودة غير محفوظة'), findsNothing);
+    expect(tester.takeException(), isNull);
   });
 
 }

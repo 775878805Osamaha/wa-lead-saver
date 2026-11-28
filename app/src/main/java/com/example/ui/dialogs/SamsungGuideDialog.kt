@@ -2,6 +2,8 @@ package com.example.ui.dialogs
 
 import android.content.Context
 import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -67,13 +69,13 @@ fun SamsungGuideDialog(
                 Spacer(modifier = Modifier.width(10.dp))
                 Column {
                     Text(
-                        text = "Samsung One UI Guide",
+                        text = (if (qaNativePalette.light) "دليل Samsung One UI" else "Samsung One UI Guide"),
                         color = qaNativePalette.ink,
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Bold
                     )
                     Text(
-                        text = "Keep background detection alive",
+                        text = (if (qaNativePalette.light) "إعدادات التطبيق" else "Keep background detection alive"),
                         color = qaNativePalette.secondary,
                         fontSize = 12.sp
                     )
@@ -82,10 +84,10 @@ fun SamsungGuideDialog(
         },
         text = {
             Column(
-                modifier = Modifier.fillMaxWidth()
+                modifier = if (qaNativePalette.light) Modifier.fillMaxWidth().verticalScroll(rememberScrollState()) else Modifier.fillMaxWidth()
             ) {
                 Text(
-                    text = "Samsung devices apply strict battery saving rules to background services. To ensure WA Lead Saver captures notifications continuously:",
+                    text = (if (qaNativePalette.light) "قد تختلف إعدادات البطارية بين إصدارات Samsung. يمكنك مراجعة إعدادات التطبيق من النظام." else "Samsung devices apply strict battery saving rules to background services. To ensure WA Lead Saver captures notifications continuously:"),
                     color = qaNativePalette.secondary,
                     fontSize = 13.sp,
                     lineHeight = 18.sp
@@ -93,20 +95,20 @@ fun SamsungGuideDialog(
                 Spacer(modifier = Modifier.height(12.dp))
                 GuideStepItem(
                     stepNumber = "1",
-                    title = "Set Battery to Unrestricted",
-                    instruction = "Settings → Apps → WA Lead Saver → Battery → Choose 'Unrestricted'"
+                    title = (if (qaNativePalette.light) "إعدادات البطارية" else "Set Battery to Unrestricted"),
+                    instruction = (if (qaNativePalette.light) "الإعدادات ← التطبيقات ← WA Lead Saver ← البطارية. راجع الخيارات المتاحة لجهازك." else "Settings → Apps → WA Lead Saver → Battery → Choose 'Unrestricted'")
                 )
                 Spacer(modifier = Modifier.height(8.dp))
                 GuideStepItem(
                     stepNumber = "2",
-                    title = "Avoid Deep Sleeping Apps",
-                    instruction = "Settings → Battery → Background usage limits → Ensure WA Lead Saver is NEVER in 'Deep sleeping apps' list."
+                    title = (if (qaNativePalette.light) "التطبيقات في وضع السكون" else "Avoid Deep Sleeping Apps"),
+                    instruction = (if (qaNativePalette.light) "راجع حالة التطبيق في إعدادات البطارية. يمكنك تغييرها من النظام إذا رغبت." else "Settings → Battery → Background usage limits → Ensure WA Lead Saver is NEVER in 'Deep sleeping apps' list.")
                 )
                 Spacer(modifier = Modifier.height(8.dp))
                 GuideStepItem(
                     stepNumber = "3",
-                    title = "Automatic Self-Healing",
-                    instruction = "The app's NotificationListenerService automatically reconnects whenever the Android OS restarts or wakes up."
+                    title = (if (qaNativePalette.light) "حالة الخدمة" else "Automatic Self-Healing"),
+                    instruction = (if (qaNativePalette.light) "يعتمد اتصال الخدمة على نظام Android والصلاحيات. لا يضمن التطبيق استمرار عملها في جميع الحالات." else "The app's NotificationListenerService automatically reconnects whenever the Android OS restarts or wakes up.")
                 )
             }
         },
@@ -126,7 +128,7 @@ fun SamsungGuideDialog(
                 )
                 Spacer(modifier = Modifier.width(6.dp))
                 Text(
-                    text = "Open App Settings",
+                    text = (if (qaNativePalette.light) "فتح إعدادات التطبيق" else "Open App Settings"),
                     fontWeight = FontWeight.Bold
                 )
             }
@@ -137,7 +139,7 @@ fun SamsungGuideDialog(
                 modifier = Modifier.testTag("button_dismiss_samsung_guide")
             ) {
                 Text(
-                    text = "Got it",
+                    text = (if (qaNativePalette.light) "إغلاق" else "Got it"),
                     color = qaNativePalette.secondary
                 )
             }

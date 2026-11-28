@@ -3,6 +3,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'src/data/gateway.dart';
 import 'src/screens/app_shell.dart';
 import 'src/screens/authenticated_gate.dart';
+import 'src/screens/protected_popup_observer.dart';
 import 'src/theme/wa_theme.dart';
 
 void main() {
@@ -13,7 +14,7 @@ void main() {
   ));
 }
 
-class WaLeadSaverApp extends StatelessWidget {
+class WaLeadSaverApp extends StatefulWidget {
   const WaLeadSaverApp({
     super.key,
     required this.gateway,
@@ -25,7 +26,15 @@ class WaLeadSaverApp extends StatelessWidget {
   final bool requiresAuthentication;
 
   @override
+  State<WaLeadSaverApp> createState() => _WaLeadSaverAppState();
+}
+
+class _WaLeadSaverAppState extends State<WaLeadSaverApp> {
+  final _popupObserver = ProtectedPopupObserver();
+
+  @override
   Widget build(BuildContext context) => MaterialApp(
+        navigatorObservers: [_popupObserver],
         title: 'WA Lead Saver',
         debugShowCheckedModeBanner: false,
         theme: makeWaTheme(),
@@ -40,8 +49,8 @@ class WaLeadSaverApp extends StatelessWidget {
           textDirection: TextDirection.rtl,
           child: child ?? const SizedBox.shrink(),
         ),
-        home: requiresAuthentication
-            ? AuthenticatedGate(gateway: gateway)
-            : WaAppShell(gateway: gateway, isPreview: isPreview),
+        home: widget.requiresAuthentication
+            ? AuthenticatedGate(gateway: widget.gateway, onLock: _popupObserver.dismissAll)
+            : WaAppShell(gateway: widget.gateway, isPreview: widget.isPreview),
       );
 }

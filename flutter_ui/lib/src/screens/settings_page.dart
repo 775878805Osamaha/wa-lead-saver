@@ -20,8 +20,11 @@ class _SettingsPageState extends State<SettingsPage> with WidgetsBindingObserver
   final TextEditingController _countryCodeController = TextEditingController();
   bool _countryLoading = true;
   bool _countrySaving = false;
+  bool _countryDirty = false;
+  String? _persistedCountryCode;
   String? _countryError;
   bool _loading = true;
+  bool _hasLoadedSettings = false;
   String? _saving;
   String? _error;
   int _settingsGeneration = 0;
@@ -43,7 +46,10 @@ class _SettingsPageState extends State<SettingsPage> with WidgetsBindingObserver
     try {
       final values = await widget.gateway.loadSettings();
       if (!mounted || generation != _settingsGeneration) return;
-      setState(() => _settings = values);
+      setState(() {
+        _settings = values;
+        _hasLoadedSettings = true;
+      });
     } catch (_) {
       if (mounted && generation == _settingsGeneration) {
         setState(() => _error =
@@ -65,7 +71,7 @@ class _SettingsPageState extends State<SettingsPage> with WidgetsBindingObserver
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('لم يتم حفظ الإعداد؛ بقيت القيمة السابقة')),
+        const SnackBar(content: Text('تعذر تأكيد حفظ الإعداد؛ حدّث الإعدادات للتحقق')),
       );
     } finally {
       if (mounted) setState(() => _saving = null);
@@ -82,7 +88,8 @@ class _SettingsPageState extends State<SettingsPage> with WidgetsBindingObserver
     try {
       final code = await widget.gateway.loadCountryCode();
       if (!mounted || generation != _countryGeneration) return;
-      _countryCodeController.text = code;
+      _persistedCountryCode = code;
+      if (!_countryDirty) _countryCodeController.text = code;
     } catch (_) {
       if (mounted && generation == _countryGeneration) {
         setState(() => _countryError = 'تعذر قراءة رمز الدولة من Android');
@@ -116,12 +123,17 @@ class _SettingsPageState extends State<SettingsPage> with WidgetsBindingObserver
     try {
       await widget.gateway.changeCountryCode(code);
       if (!mounted) return;
+      setState(() {
+        _persistedCountryCode = code;
+        _countryDirty = false;
+        _countryCodeController.text = code;
+      });
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('تم حفظ رمز الدولة الافتراضي')),
       );
     } catch (_) {
       if (mounted) {
-        setState(() => _countryError = 'تعذر حفظ الرمز؛ بقي الإعداد السابق');
+        setState(() => _countryError = 'تعذر تأكيد حفظ الرمز؛ حدّث الإعدادات للتحقق');
       }
     } finally {
       if (mounted) setState(() => _countrySaving = false);
@@ -143,6 +155,10 @@ class _SettingsPageState extends State<SettingsPage> with WidgetsBindingObserver
           Expanded(child: TextField(
             key: const Key('country_code_input'),
             controller: _countryCodeController,
+            onChanged: (value) => setState(() {
+              _countryDirty = value.trim() != _persistedCountryCode;
+              _countryError = null;
+            }),
             enabled: !_countryLoading && !_countrySaving,
             keyboardType: TextInputType.phone,
             textDirection: TextDirection.ltr,
@@ -159,6 +175,21 @@ class _SettingsPageState extends State<SettingsPage> with WidgetsBindingObserver
             child: const Text('حفظ'),
           ),
         ]),
+        if (_countryDirty) ...[
+          const SizedBox(height: 6),
+          const Text('تعديل غير محفوظ', style: TextStyle(color: WaPalette.amber)),
+          TextButton(
+            key: const Key('discard_country_code'),
+            onPressed: _countryLoading || _countrySaving || _persistedCountryCode == null ? null : () {
+              setState(() {
+                _countryCodeController.text = _persistedCountryCode!;
+                _countryDirty = false;
+                _countryError = null;
+              });
+            },
+            child: const Text('إلغاء التعديل'),
+          ),
+        ],
       ]),
     ),
   );
@@ -175,10 +206,18 @@ class _SettingsPageState extends State<SettingsPage> with WidgetsBindingObserver
     }
   }
 
+  void _refreshAccount() {
+    final next = widget.gateway.loadAccountInfo();
+    if (!mounted) return;
+    setState(() {
+      _accountInfo = next;
+    });
+  }
+
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
-      setState(() => _accountInfo = widget.gateway.loadAccountInfo());
+      _refreshAccount();
       if (_saving == null) _load();
       _loadCountryCode();
     }
@@ -207,7 +246,8 @@ class _SettingsPageState extends State<SettingsPage> with WidgetsBindingObserver
   Widget _accountCard() => FutureBuilder<AccountInfo>(
     future: _accountInfo,
     builder: (context, snapshot) {
-      final info = snapshot.data;
+      final info = snapshot.connectionState == ConnectionState.done
+          ? snapshot.data : null;
       return Card(
         key: const Key('account_license_card'),
         child: Padding(
@@ -288,7 +328,7 @@ class _SettingsPageState extends State<SettingsPage> with WidgetsBindingObserver
         title: Text(title, style: const TextStyle(
           fontSize: 14, fontWeight: FontWeight.w800,
         )),
-        subtitle: Text(subtitle, style: const TextStyle(
+        subtitle: Text('$subtitle · ${granted == null ? 'غير معروفة' : granted ? 'ممنوحة' : 'غير ممنوحة'}', style: const TextStyle(
           color: WaPalette.muted, fontSize: 11.5,
         )),
         trailing: Icon(
@@ -323,7 +363,7 @@ class _SettingsPageState extends State<SettingsPage> with WidgetsBindingObserver
           color: WaPalette.muted, fontSize: 11.5,
         )),
         value: _settings[keyName] ?? false,
-        onChanged: _saving == null && _settings.containsKey(keyName)
+        onChanged: !_loading && _error == null && _saving == null && _settings.containsKey(keyName)
             ? (next) => _change(keyName, next)
             : null,
         activeTrackColor: WaPalette.accent,
@@ -334,10 +374,10 @@ class _SettingsPageState extends State<SettingsPage> with WidgetsBindingObserver
 
   @override
   Widget build(BuildContext context) {
-    if (_loading) {
+    if (_loading && !_hasLoadedSettings) {
       return const WaFeedback(message: 'جاري قراءة الإعدادات', loading: true);
     }
-    if (_error != null) {
+    if (_error != null && !_hasLoadedSettings) {
       return Column(
         children: [
           Expanded(child: WaFeedback(message: _error!, onRetry: _load)),
@@ -355,6 +395,7 @@ class _SettingsPageState extends State<SettingsPage> with WidgetsBindingObserver
       );
     }
     return ListView(
+      key: const Key('settings_list'),
       padding: const EdgeInsets.fromLTRB(12, 8, 12, 24),
       children: [
         const WaSectionHeader(
@@ -362,6 +403,15 @@ class _SettingsPageState extends State<SettingsPage> with WidgetsBindingObserver
           subtitle: 'تخصيص والتحكم في التطبيق',
         ),
         const SizedBox(height: 6),
+        if (_loading) ...[
+          const LinearProgressIndicator(),
+          const SizedBox(height: 8),
+        ],
+        if (_error != null) ...[
+          Text(_error!, style: const TextStyle(color: WaPalette.red)),
+          TextButton(onPressed: _load, child: const Text('إعادة المحاولة')),
+          const SizedBox(height: 8),
+        ],
         _accountCard(),
         const SizedBox(height: 8),
         _countryCodeCard(),
@@ -417,8 +467,8 @@ class _SettingsPageState extends State<SettingsPage> with WidgetsBindingObserver
         ),
         const SizedBox(height: 12),
         OutlinedButton.icon(
-          onPressed: () {
-            setState(() => _accountInfo = widget.gateway.loadAccountInfo());
+          onPressed: _loading || _saving != null ? null : () {
+            _refreshAccount();
             _load();
             _loadCountryCode();
           },

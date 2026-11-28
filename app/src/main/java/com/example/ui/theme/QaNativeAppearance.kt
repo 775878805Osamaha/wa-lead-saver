@@ -3,6 +3,9 @@ package com.example.ui.theme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.graphics.Color
 import com.example.BuildConfig
 import com.example.ui.screens.usesFlutterRecoveryAppearance
@@ -36,6 +39,7 @@ internal val qaNativePalette = QaNativePalette(usesFlutterRecoveryAppearance(Bui
 internal fun QaNativeAppearance(content: @Composable () -> Unit) {
     val p = qaNativePalette
     if (p.light) {
+        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
         MaterialTheme(
             colorScheme = lightColorScheme(
                 primary = p.green, onPrimary = Color.White,
@@ -48,6 +52,7 @@ internal fun QaNativeAppearance(content: @Composable () -> Unit) {
             typography = MaterialTheme.typography,
             content = content
         )
+        }
     } else {
         content()
     }
