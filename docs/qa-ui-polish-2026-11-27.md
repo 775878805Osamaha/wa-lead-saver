@@ -36,3 +36,9 @@ Next candidate makes native bridge top-level response validation strict and requ
 Run 46202301502 succeeded on 41acf2ef7b04695d163f9c7134612bb3e656f674: all 46 Flutter tests, Kotlin tests, APK signature and DEX check, two real cold starts, guest login handoff/cancel/recheck. APK artifact 15285893811, diagnostics 15286138010.
 
 Next candidate rejects missing or invalid overview counts, malformed pagination envelopes, invalid record IDs and non-boolean settings responses. Confirmed empty lists and zero counts remain valid. Error copy distinguishes an unconfirmed write from a proven rollback, since a response failure may occur after a committed operation. No new writes, permissions, data collection or authentication changes. Three added contract tests; verification pending.
+
+## Verified 49-test baseline and protected popup lifecycle
+
+Run 46203023587 succeeded on b26be5a11f09939807b5ee709fe047ae43b50742: 49 Flutter tests, native unit tests, signature and DEX checks, two cold starts and real guest login handoff/cancel/recheck. APK artifact 15285769385; diagnostics 15286881292.
+
+The next candidate addresses a structural UI privacy gap: root Navigator popup routes can outlive the protected home widget when AuthenticatedGate switches to the login view. Track root popup routes with a stable observer and remove active popups without a reverse animation at the start of access revalidation. Cancel pending dialogs without a result and clear queued snackbars. No credentials, authorization policy or database changes. Two synthetic widget regressions cover a customer detail sheet and a name editor when access is revoked. These are not real-device authenticated tests; verification pending.

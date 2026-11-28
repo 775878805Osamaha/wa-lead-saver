@@ -8,8 +8,9 @@ import 'app_shell.dart';
 /// Launches the new light Flutter UI by default on the QA APK.
 /// Customer data is never shown until native Supabase auth/license verifies.
 class AuthenticatedGate extends StatefulWidget {
-  const AuthenticatedGate({super.key, required this.gateway});
+  const AuthenticatedGate({super.key, required this.gateway, this.onLock});
   final LeadGateway gateway;
+  final VoidCallback? onLock;
 
   @override
   State<AuthenticatedGate> createState() => _AuthenticatedGateState();
@@ -33,6 +34,8 @@ class _AuthenticatedGateState extends State<AuthenticatedGate>
 
   void _reload() {
     if (mounted) {
+      widget.onLock?.call();
+      ScaffoldMessenger.maybeOf(context)?.clearSnackBars();
       setState(() {
         _access = _checkAccess();
       });

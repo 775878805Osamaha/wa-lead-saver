@@ -828,4 +828,55 @@ void main() {
     expect(find.byType(WaAppShell), findsOneWidget);
   });
 
+  testWidgets('revalidation dismisses customer detail overlay before revoked result', (tester) async {
+    final gateway = DelayedAccessGateway()
+      ..accessState = const AccessState(allowed: true, message: 'مفعل');
+    await tester.pumpWidget(WaLeadSaverApp(
+      gateway: gateway, requiresAuthentication: true,
+    ));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('العملاء').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('عميل تجريبي').first);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('lead_status_options')), findsOneWidget);
+    gateway.pending = Completer<AccessState>();
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pump();
+    expect(find.byKey(const Key('lead_status_options')), findsNothing);
+    expect(find.text('عميل تجريبي'), findsNothing);
+    expect(find.byKey(const Key('flutter_login_gate')), findsOneWidget);
+    gateway.pending!.complete(const AccessState(allowed: false, message: 'انتهت الجلسة'));
+    await tester.pumpAndSettle();
+    expect(find.byType(WaAppShell), findsNothing);
+    expect(gateway.updatedLeadStatuses, isEmpty);
+  });
+
+  testWidgets('revalidation cancels an open name editor without submitting draft', (tester) async {
+    final gateway = DelayedAccessGateway()
+      ..accessState = const AccessState(allowed: true, message: 'مفعل');
+    await tester.pumpWidget(WaLeadSaverApp(
+      gateway: gateway, requiresAuthentication: true,
+    ));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('العملاء').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('عميل تجريبي').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('edit_customer_name_button')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('edit_customer_name')), 'مسودة غير محفوظة');
+    gateway.pending = Completer<AccessState>();
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pump();
+    expect(find.byKey(const Key('edit_customer_name')), findsNothing);
+    gateway.pending!.complete(const AccessState(allowed: false, message: 'انتهت الجلسة'));
+    await tester.pumpAndSettle();
+    expect(gateway.updatedLeadNames, isEmpty);
+    expect(find.text('مسودة غير محفوظة'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
 }
