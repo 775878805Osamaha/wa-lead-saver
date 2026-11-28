@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import '../data/gateway.dart';
 import '../theme/wa_theme.dart';
@@ -17,18 +19,22 @@ class _AuthenticatedGateState extends State<AuthenticatedGate>
     with WidgetsBindingObserver {
   late Future<AccessState> _access;
   bool _openingLogin = false;
+  static const _accessTimeout = Duration(seconds: 20);
+
+  Future<AccessState> _checkAccess() =>
+      Future<AccessState>.sync(widget.gateway.checkAccess).timeout(_accessTimeout);
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _access = widget.gateway.checkAccess();
+    _access = _checkAccess();
   }
 
   void _reload() {
     if (mounted) {
       setState(() {
-        _access = widget.gateway.checkAccess();
+        _access = _checkAccess();
       });
     }
   }
@@ -78,6 +84,8 @@ class _AuthenticatedGateState extends State<AuthenticatedGate>
       final loading = snapshot.connectionState != ConnectionState.done;
       final message = loading
           ? 'نتحقق من جلسة الحساب...'
+          : snapshot.error is TimeoutException
+          ? 'استغرق التحقق من الحساب وقتًا طويلًا. أعد المحاولة.'
           : snapshot.hasError
           ? 'تعذر التحقق من الحساب. تحقق من اتصالك ثم أعد المحاولة.'
           : snapshot.data?.message ?? 'نتحقق من جلسة الحساب...';

@@ -24,3 +24,9 @@ Native tests and Flutter analyzer passed. Flutter 39 passed / 2 failed. The earl
 Run 46196543362 succeeded on exact head 22bdf0714d46fd74e8bb6a3f03f657b28b0b76d4; 41 Flutter tests passed, Kotlin/Room passed, signed APK and DEX validation passed, two cold starts and real guest login handoff/cancellation/recheck succeeded. Verified APK artifact 15284023098, diagnostics 15284401425. No successful authenticated account test or Samsung ARM test claimed.
 
 Follow-up changes only presentation and duplicate launch protection: dashboard uses truthful manual input labels rather than promising camera OCR or synchronization; visible export and tool busy states; Arabic native input/help dialogs and QA RTL; scrollable native dialogs for small screens. Existing tool identifiers, authentication, data and permission logic remain unchanged. The existing dispatch regression asserts accurate labels and the OCR limitation. Candidate must pass existing build/runtime gates. OCR and licensed fonts remain outstanding.
+
+## Verified follow-up and native response contract
+
+Run 46201050566 passed on d49b3dfbbd82b0f6f97e8ff9523fc1201a81f314: 41 Flutter tests, native tests, signed APK + DEX, two cold starts, guest login handoff/cancel/recheck. Artifact 15285274008; diagnostics 15284769755.
+
+Next candidate makes native bridge top-level response validation strict and requires explicit ok:true on existing void operations, matching the Kotlin router and host. No automatic retries of writes. A malformed reply does not establish that a write did or did not commit. Adds a 20-second timeout on read-only access verification; expired results cannot unlock UI and the user can retry. Five regression tests cover malformed replies, acknowledgements, argument parity, error propagation and timeout/late results. No changes to collection capabilities, native authorization policy, database or production. Tests pending.

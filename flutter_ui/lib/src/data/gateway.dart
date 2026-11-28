@@ -236,7 +236,19 @@ class NativeLeadGateway implements LeadGateway {
     final result = await _channel.invokeMethod<Object?>(
       method, arguments,
     );
+    if (result is! Map || result.keys.any((key) => key is! String)) {
+      throw StateError('Invalid native response for $method');
+    }
     return _asMap(result);
+  }
+
+  Future<void> _confirm(
+    String method, [Map<String, Object?>? arguments]
+  ) async {
+    final result = await _invoke(method, arguments);
+    if (result['ok'] != true) {
+      throw StateError('Native operation not confirmed: $method');
+    }
   }
 
   @override
@@ -277,37 +289,37 @@ class NativeLeadGateway implements LeadGateway {
 
   @override
   Future<void> changeSetting(String key, bool enabled) async {
-    await _invoke('setSetting', {'key': key, 'enabled': enabled});
+    await _confirm('setSetting', {'key': key, 'enabled': enabled});
   }
 
   @override
   Future<void> saveLead(int id) async {
-    await _invoke('saveLead', {'id': id});
+    await _confirm('saveLead', {'id': id});
   }
 
   @override
   Future<void> updateLeadStatus(int id, String status) async {
-    await _invoke('updateLeadStatus', {'id': id, 'status': status});
+    await _confirm('updateLeadStatus', {'id': id, 'status': status});
   }
 
   @override
   Future<void> updateLeadNotes(int id, String notes) async {
-    await _invoke('updateLeadNotes', {'id': id, 'notes': notes});
+    await _confirm('updateLeadNotes', {'id': id, 'notes': notes});
   }
 
   @override
   Future<void> updateLeadDisplayName(int id, String name) async {
-    await _invoke('updateLeadDisplayName', {'id': id, 'name': name});
+    await _confirm('updateLeadDisplayName', {'id': id, 'name': name});
   }
 
   @override
   Future<void> callLead(String number) async {
-    await _invoke('callLead', {'number': number});
+    await _confirm('callLead', {'number': number});
   }
 
   @override
   Future<void> openWhatsAppLead(String number) async {
-    await _invoke('openWhatsAppLead', {'number': number});
+    await _confirm('openWhatsAppLead', {'number': number});
   }
 
   @override
@@ -320,19 +332,19 @@ class NativeLeadGateway implements LeadGateway {
 
   @override
   Future<void> exportHistory() async {
-    await _invoke('exportHistory');
+    await _confirm('exportHistory');
   }
 
   @override
   Future<void> clearHistory() async {
-    await _invoke('clearHistory', {
+    await _confirm('clearHistory', {
       'confirmation': 'CLEAR_ALL_AUDIT_HISTORY',
     });
   }
 
   @override
   Future<void> openNativeTool(String tool) async {
-    await _invoke('openNativeTool', {'tool': tool});
+    await _confirm('openNativeTool', {'tool': tool});
   }
 
   @override
@@ -341,7 +353,7 @@ class NativeLeadGateway implements LeadGateway {
 
   @override
   Future<void> returnToNative() async {
-    await _invoke('closeFlutter');
+    await _confirm('closeFlutter');
   }
 
   @override
@@ -356,12 +368,12 @@ class NativeLeadGateway implements LeadGateway {
 
   @override
   Future<void> changeCountryCode(String code) async {
-    await _invoke('setCountryCode', {'countryCode': code});
+    await _confirm('setCountryCode', {'countryCode': code});
   }
 
   @override
   Future<void> openPermissionSettings(String permission) async {
-    await _invoke('openPermissionSettings', {'permission': permission});
+    await _confirm('openPermissionSettings', {'permission': permission});
   }
 
   @override
@@ -370,6 +382,6 @@ class NativeLeadGateway implements LeadGateway {
 
   @override
   Future<void> openNativeLogin() async {
-    await _invoke('openNativeLogin');
+    await _confirm('openNativeLogin');
   }
 }

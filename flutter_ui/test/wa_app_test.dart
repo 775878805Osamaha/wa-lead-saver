@@ -806,4 +806,26 @@ void main() {
     expect(find.text('نشط'), findsOneWidget);
   });
 
+  testWidgets('hung access verification times out without unlocking on late success', (tester) async {
+    final gateway = DelayedAccessGateway()..pending = Completer<AccessState>();
+    await tester.pumpWidget(WaLeadSaverApp(
+      gateway: gateway, requiresAuthentication: true,
+    ));
+    await tester.pump();
+    expect(find.byType(WaAppShell), findsNothing);
+    await tester.pump(const Duration(seconds: 21));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('استغرق التحقق من الحساب وقتًا طويلًا'), findsOneWidget);
+    expect(find.byKey(const Key('recheck_access')), findsOneWidget);
+    gateway.pending!.complete(const AccessState(allowed: true, message: 'late'));
+    await tester.pumpAndSettle();
+    expect(find.byType(WaAppShell), findsNothing);
+    expect(gateway.dashboardCalls, 0);
+    gateway.pending = null;
+    gateway.accessState = const AccessState(allowed: true, message: 'verified');
+    await tester.tap(find.byKey(const Key('recheck_access')));
+    await tester.pumpAndSettle();
+    expect(find.byType(WaAppShell), findsOneWidget);
+  });
+
 }
