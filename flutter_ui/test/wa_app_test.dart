@@ -879,4 +879,37 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('session lock removes current and queued notices on first frame',
+      (tester) async {
+    final gateway = DelayedAccessGateway()
+      ..accessState = const AccessState(allowed: true, message: 'مفعل');
+    await tester.pumpWidget(WaLeadSaverApp(
+      gateway: gateway, requiresAuthentication: true,
+    ));
+    await tester.pumpAndSettle();
+    final messenger = ScaffoldMessenger.of(tester.element(find.byType(WaAppShell)));
+    final current = messenger.showSnackBar(
+      const SnackBar(content: Text('تنبيه عميل تجريبي')),
+    );
+    messenger.showSnackBar(
+      const SnackBar(content: Text('تنبيه في الانتظار')),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('تنبيه عميل تجريبي'), findsOneWidget);
+
+    gateway.pending = Completer<AccessState>();
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pump();
+    expect(find.text('تنبيه عميل تجريبي'), findsNothing);
+    expect(find.text('تنبيه في الانتظار'), findsNothing);
+    expect(find.byType(WaAppShell), findsNothing);
+    expect(await current.closed, SnackBarClosedReason.remove);
+
+    gateway.pending!.complete(const AccessState(allowed: true, message: 'مفعل'));
+    await tester.pumpAndSettle();
+    expect(find.byType(WaAppShell), findsOneWidget);
+    expect(find.byType(SnackBar), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
 }
