@@ -1,5 +1,10 @@
 package com.example.ui.screens
 
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -106,7 +111,7 @@ fun LeadsScreen(
                     Icon(
                         imageVector = Icons.Default.Add,
                         contentDescription = "إضافة عميل",
-                        tint = Color(0xFF0C1512),
+                        tint = Color.White,
                         modifier = Modifier.size(28.dp)
                     )
                 }
@@ -120,46 +125,76 @@ fun LeadsScreen(
                     .padding(innerPadding)
                     .background(ColorScreenBackground)
             ) {
-                // Header: Title "العملاء (X)" + Filter Button
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "العملاء ($totalCount)",
-                        color = ColorTextPrimary,
-                        fontSize = 20.sp,
-                        fontWeight = FontWeight.Bold
+                val context = LocalContext.current
+                val scope = rememberCoroutineScope()
+                var exporting by remember { mutableStateOf(false) }
+                var snapshot by remember { mutableStateOf<List<LeadEntity>?>(null) }
+                var filters by remember { mutableStateOf(false) }
+                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("العملاء", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = ColorTextPrimary)
+                        Text("${leads.size} من $totalCount", color = ColorTextSecondary, fontSize = 13.sp)
+                    }
+                    TextButton(onClick = { filters = !filters }, modifier = Modifier.testTag("leads_sort_btn")) {
+                        Icon(Icons.Default.FilterList, null)
+                        Text("تصفية")
+                    }
+                    TextButton(enabled = leads.isNotEmpty() && !exporting,
+                        modifier = Modifier.testTag("customer_export"),
+                        onClick = { snapshot = leads.toList() }) { Text("تصدير") }
+                }
+                snapshot?.let { rows ->
+                    AlertDialog(
+                        onDismissRequest = { snapshot = null },
+                        title = { Text("تصدير نتائج البحث") },
+                        text = { Text("مشاركة ${rows.size} من العملاء بصيغة CSV؟ يتضمن الملف الاسم والرقم والحالة والمصدر فقط.") },
+                        dismissButton = { TextButton(onClick = { snapshot = null }) { Text("إلغاء") } },
+                        confirmButton = {
+                            TextButton(onClick = {
+                                snapshot = null
+                                exporting = true
+                                scope.launch {
+                                    try {
+                                        com.example.util.CsvExportHelper.exportCustomers(context, rows)
+                                    } catch (e: kotlinx.coroutines.CancellationException) {
+                                        throw e
+                                    } catch (_: Exception) {
+                                        android.widget.Toast.makeText(context, "تعذر تصدير العملاء", android.widget.Toast.LENGTH_SHORT).show()
+                                    } finally { exporting = false }
+                                }
+                            }) { Text("متابعة للمشاركة") }
+                        }
                     )
-
-                    Box(
-                        modifier = Modifier
-                            .size(38.dp)
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(ColorCardBackground)
-                            .border(1.dp, ColorCardBorder, RoundedCornerShape(12.dp))
-                            .clickable {
-                                // Toggle sort order or cycle
-                                onSortOrderChange(
-                                    if (selectedSortOrder == SortOrder.NEWEST) SortOrder.OLDEST else SortOrder.NEWEST
-                                )
+                }
+                if (filters) {
+                    Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp)) {
+                        listOf(DateFilter.ALL to "كل الفترات", DateFilter.TODAY to "اليوم",
+                            DateFilter.LAST_7_DAYS to "٧ أيام", DateFilter.LAST_30_DAYS to "٣٠ يومًا").forEach { (key, label) ->
+                            TextButton(onClick = { onDateFilterChange(key) }) {
+                                Text(if (key == selectedDateFilter) "✓ $label" else label)
                             }
-                            .testTag("leads_sort_btn"),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.FilterList,
-                            contentDescription = "فرز",
-                            tint = ColorTextSecondary,
-                            modifier = Modifier.size(20.dp)
-                        )
+                        }
+                    }
+                    Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp)) {
+                        listOf(SortOrder.NEWEST to "الأحدث", SortOrder.OLDEST to "الأقدم",
+                            SortOrder.NAME_AZ to "الاسم", SortOrder.LAST_CONTACTED to "آخر تواصل",
+                            SortOrder.LAST_UPDATED to "آخر تعديل").forEach { (key, label) ->
+                            TextButton(onClick = { onSortOrderChange(key) }) {
+                                Text(if (key == selectedSortOrder) "✓ $label" else label)
+                            }
+                        }
+                        TextButton(onClick = {
+                            onSearchChange("")
+                            onStatusFilterChange(null)
+                            onDateFilterChange(DateFilter.ALL)
+                            onSourceFilterChange(null)
+                            onSortOrderChange(SortOrder.NEWEST)
+                            filters = false
+                        }) { Text("إعادة ضبط") }
                     }
                 }
-
-                // Search Box (Card background, border #223029)
+                // Search
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -186,7 +221,7 @@ fun LeadsScreen(
                         Box(modifier = Modifier.weight(1f)) {
                             if (searchQuery.isEmpty()) {
                                 Text(
-                                    text = "بحث بالاسم أو الرقم...",
+                                    text = "الاسم، الرقم، الوسوم أو الملاحظات",
                                     color = ColorTextSecondary,
                                     fontSize = 14.sp
                                 )
@@ -222,7 +257,7 @@ fun LeadsScreen(
 
                 Spacer(modifier = Modifier.height(12.dp))
 
-                // Horizontal Filter Chips Row (Screenshot 2)
+                // Customer stages
                 val filterList = listOf(
                     null to "الكل ($totalCount)",
                     LeadStatus.NEW to "جديد",
@@ -260,7 +295,7 @@ fun LeadsScreen(
                         ) {
                             Text(
                                 text = label,
-                                color = if (isSelected) Color(0xFF0C1512) else ColorTextSecondary,
+                                color = if (isSelected) Color.White else ColorTextSecondary,
                                 fontSize = 13.sp,
                                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
                             )

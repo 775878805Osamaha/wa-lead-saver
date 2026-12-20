@@ -1,6 +1,9 @@
 package com.example.data.repository
 
 import android.content.Context
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import com.example.util.CustomerNumbers
 import com.example.data.database.AppDatabase
 import com.example.data.database.dao.HistoryDao
 import com.example.data.database.dao.LeadDao
@@ -43,6 +46,10 @@ sealed class SaveLeadResult {
     data class AccountStopped(val message: String = "الحساب متوقف من الإدارة.") : SaveLeadResult()
     data class LicenseBlocked(val message: String) : SaveLeadResult()
 }
+
+// All repositories in the application process (including the notification
+// listener) share this lock across the lookup and the external Contacts write.
+internal val customerWrites = Mutex()
 
 class LeadRepository(
     private val context: Context,
@@ -172,6 +179,15 @@ class LeadRepository(
     }
 
     suspend fun processIncomingPhoneCandidateWithDecision(
+        rawCandidate: String,
+        source: String,
+        decision: CaptureDecision = CaptureDecision.CONFIRMED,
+        reason: String = ""
+    ): ProcessResult = customerWrites.withLock {
+        processIncomingPhoneCandidateWithDecisionLocked(rawCandidate, source, decision, reason)
+    }
+
+    private suspend fun processIncomingPhoneCandidateWithDecisionLocked(
         rawCandidate: String,
         source: String,
         decision: CaptureDecision = CaptureDecision.CONFIRMED,
@@ -381,7 +397,11 @@ class LeadRepository(
         }
     }
 
-    suspend fun saveLead(lead: LeadEntity): SaveLeadResult = withContext(Dispatchers.IO) {
+    suspend fun saveLead(lead: LeadEntity): SaveLeadResult = customerWrites.withLock {
+        saveLeadLocked(lead)
+    }
+
+    private suspend fun saveLeadLocked(lead: LeadEntity): SaveLeadResult = withContext(Dispatchers.IO) {
         val license = licenseManager.checkLicense()
         if (!license.isSaveAllowed) {
             val errMsg = when (license) {
@@ -438,7 +458,11 @@ class LeadRepository(
         }
     }
 
-    suspend fun saveAllQueued(onProgress: ((current: Int, total: Int) -> Unit)? = null): BatchSaveResult = withContext(Dispatchers.IO) {
+    suspend fun saveAllQueued(onProgress: ((current: Int, total: Int) -> Unit)? = null): BatchSaveResult = customerWrites.withLock {
+        saveAllQueuedLocked(onProgress)
+    }
+
+    private suspend fun saveAllQueuedLocked(onProgress: ((current: Int, total: Int) -> Unit)? = null): BatchSaveResult = withContext(Dispatchers.IO) {
         val license = licenseManager.checkLicense()
         if (!license.isSaveAllowed) {
             val errMsg = when (license) {
@@ -456,7 +480,7 @@ class LeadRepository(
             return@withContext BatchSaveResult(0, 0, true)
         }
 
-        val queued = leadDao.getQueuedLeadsSnapshot()
+        val queued = CustomerNumbers.bulkCandidates(leadDao.getQueuedLeadsSnapshot())
         if (queued.isEmpty()) {
             return@withContext BatchSaveResult(0, 0, false)
         }
@@ -683,6 +707,17 @@ class LeadRepository(
         status: LeadStatus = LeadStatus.NEW,
         notes: String = "",
         tags: String = ""
+    ): Result<LeadEntity> = customerWrites.withLock {
+        createLeadLocked(phoneNumber, displayName, source, status, notes, tags)
+    }
+
+    private suspend fun createLeadLocked(
+        phoneNumber: String,
+        displayName: String = "",
+        source: LeadSource = LeadSource.MANUAL,
+        status: LeadStatus = LeadStatus.NEW,
+        notes: String = "",
+        tags: String = ""
     ): Result<LeadEntity> {
         val license = licenseManager.checkLicense()
         if (!license.isSaveAllowed) {
@@ -698,7 +733,8 @@ class LeadRepository(
         }
 
         val currentSettings = settings.first()
-        val normalized = PhoneNumberHelper.normalize(phoneNumber, currentSettings.countryCode)
+        val normalized = CustomerNumbers.manual(phoneNumber, currentSettings.countryCode)
+            ?: return Result.failure(IllegalArgumentException("رقم الهاتف غير صالح"))
         if (!PhoneNumberHelper.isValidPhoneNumber(normalized)) {
             return Result.failure(IllegalArgumentException("رقم الهاتف غير صالح"))
         }
@@ -736,11 +772,16 @@ class LeadRepository(
         return Result.success(newLead.copy(id = id))
     }
 
-    suspend fun updateLead(lead: LeadEntity): Result<Unit> {
+    suspend fun updateLead(lead: LeadEntity): Result<Unit> = customerWrites.withLock {
+        updateLeadLocked(lead)
+    }
+
+    private suspend fun updateLeadLocked(lead: LeadEntity): Result<Unit> {
         val currentSettings = settings.first()
         val normalized = if (lead.phoneNumber.isNotBlank()) {
-            PhoneNumberHelper.normalize(lead.phoneNumber, currentSettings.countryCode)
-        } else lead.normalizedNumber
+            CustomerNumbers.manual(lead.phoneNumber, currentSettings.countryCode)
+                ?: return Result.failure(IllegalArgumentException("رقم الهاتف غير صالح"))
+        } else return Result.failure(IllegalArgumentException("رقم الهاتف مطلوب"))
 
         val duplicate = leadDao.findDuplicateExcludingId(normalized, lead.phoneNumber, lead.id)
         if (duplicate != null) {

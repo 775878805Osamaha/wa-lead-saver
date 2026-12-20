@@ -66,24 +66,57 @@ object CsvExportHelper {
             output
         }
 
+        share(context, file, "تصدير سجل العمليات")
+    }
+
+    suspend fun exportCustomers(context: Context, rows: List<com.example.data.database.entity.LeadEntity>) {
+        require(rows.isNotEmpty())
+        val file = withContext(Dispatchers.IO) {
+            val directory = File(context.cacheDir, "csv_exports")
+            check(directory.isDirectory || directory.mkdirs())
+            directory.listFiles()?.filter { it.isFile && it.lastModified() < System.currentTimeMillis() - 86_400_000L }
+                ?.forEach { it.delete() }
+            val output = File.createTempFile("customers-", ".csv", directory)
+            try {
+                output.bufferedWriter(Charsets.UTF_8).use { writeCustomers(it, rows) }
+                output
+            } catch (e: Exception) {
+                output.delete()
+                throw e
+            }
+        }
+        share(context, file, "تصدير العملاء")
+    }
+
+    private fun share(context: Context, file: File, title: String) {
         val uri = FileProvider.getUriForFile(
             context, "${context.packageName}.fileprovider", file
         )
         val shareIntent = Intent(Intent.ACTION_SEND).apply {
             type = "text/csv"
-            putExtra(Intent.EXTRA_SUBJECT, "WA Lead Saver - History Export")
+            putExtra(Intent.EXTRA_SUBJECT, title)
             putExtra(Intent.EXTRA_STREAM, uri)
             clipData = ClipData.newUri(context.contentResolver, "WA Lead Saver CSV", uri)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
-        val chooser = Intent.createChooser(shareIntent, "تصدير سجل العمليات")
+        val chooser = Intent.createChooser(shareIntent, title)
         chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         context.startActivity(chooser)
     }
 
+    internal fun writeCustomers(writer: java.io.Writer, rows: List<com.example.data.database.entity.LeadEntity>) {
+        writer.write("\uFEFFالاسم,رقم الهاتف,الحالة,المصدر\r\n")
+        rows.forEach { row ->
+            val phone = row.normalizedNumber.ifBlank { row.phoneNumber }
+            val fields = listOf(row.effectiveName, phone, row.status, row.source)
+            writer.write(fields.joinToString(",") { csvCell(it) })
+            writer.write("\r\n")
+        }
+    }
+
     // Escape quotes/newlines, and prevent formula execution in spreadsheet apps.
     internal fun csvCell(value: String): String {
-        val risky = value.trimStart().firstOrNull() in listOf('=', '+', '-', '@')
+        val risky = value.dropWhile { it.isWhitespace() || it.isISOControl() || it.category == CharCategory.FORMAT }.firstOrNull() in listOf('=', '+', '-', '@')
         val safe = if (risky) "'$value" else value
         return "\"" + safe.replace("\"", "\"\"") + "\""
     }

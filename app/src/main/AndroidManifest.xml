@@ -35,8 +35,7 @@
             android:launchMode="singleTask"
             android:theme="@style/Theme.MyApplication"
             android:windowSoftInputMode="adjustResize">
-            <!-- The native activity retains authentication/recovery, but the
-                 QA launcher now points directly to the light Flutter host. -->
+
 
             <!-- Supabase Password Recovery Deep Link Filter -->
             <intent-filter android:autoVerify="true">
@@ -59,26 +58,10 @@
             </intent-filter>
         </activity>
 
-        <!-- Enabled only when the optional, authenticated Flutter bridge is built. -->
-        <activity
-            android:name="com.example.flutterbridge.WaFlutterHostActivity"
-            android:exported="${waQaFlutterLauncherEnabled}"
-            android:enabled="${waFlutterEnabled}"
-            android:hardwareAccelerated="true"
-            android:windowSoftInputMode="adjustResize"
-            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode"
-            android:theme="@android:style/Theme.Material.Light.NoActionBar">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity>
-
-        <!-- Production builds keep the original Kotlin launcher. -->
         <activity-alias
             android:name="com.example.NativeLauncher"
             android:targetActivity="com.example.MainActivity"
-            android:enabled="${waNativeLauncherEnabled}"
+            android:enabled="true"
             android:exported="true"
             android:icon="@mipmap/ic_launcher"
             android:label="${waQaAppLabel}">

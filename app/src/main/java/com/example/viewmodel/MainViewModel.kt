@@ -80,11 +80,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         var list = leads
 
         val q = params.query.trim().lowercase()
+        val digits = com.example.util.CustomerNumbers.queryDigits(q)
         if (q.isNotEmpty()) {
             list = list.filter { lead ->
                 lead.displayName.lowercase().contains(q) ||
                 lead.contactName.lowercase().contains(q) ||
                 lead.phoneNumber.lowercase().contains(q) ||
+                (digits != null && com.example.util.CustomerNumbers.matches(lead, digits)) ||
                 lead.notes.lowercase().contains(q) ||
                 lead.tags.lowercase().contains(q)
             }

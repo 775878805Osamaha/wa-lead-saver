@@ -7,13 +7,7 @@ plugins {
     alias(libs.plugins.google.devtools.ksp)
 }
 
-val waFlutterUiEnabled = providers.gradleProperty("waFlutterUi").orNull == "true"
-// A separate install-only QA package. Never change production's app identity
-// or accidentally overwrite a user's existing Room database.
 val waInstallableTest = providers.gradleProperty("waInstallableTest").orNull == "true"
-require(!waInstallableTest || waFlutterUiEnabled) {
-    "waInstallableTest requires -PwaFlutterUi=true"
-}
 
 android {
     namespace = "com.example"
@@ -25,16 +19,7 @@ android {
         targetSdk = 36
         versionCode = 1
         versionName = "1.0"
-        buildConfigField("boolean", "WA_FLUTTER_BRIDGE_ENABLED", waFlutterUiEnabled.toString())
-        manifestPlaceholders["waFlutterEnabled"] = waFlutterUiEnabled.toString()
-        manifestPlaceholders["waNativeLauncherEnabled"] = (!waInstallableTest).toString()
-        manifestPlaceholders["waQaFlutterLauncherEnabled"] = waInstallableTest.toString()
-        manifestPlaceholders["waQaAppLabel"] = if (waInstallableTest) {
-            "WA Lead Saver - Flutter QA"
-        } else {
-            "@string/app_name"
-        }
-
+        manifestPlaceholders["waQaAppLabel"] = if (waInstallableTest) "WA Customers QA" else "@string/app_name"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         val envFile = rootProject.file(".env")
@@ -109,7 +94,7 @@ android {
         debug {
             if (waInstallableTest) {
                 applicationIdSuffix = ".flutterqa"
-                versionNameSuffix = "-flutter-qa"
+                versionNameSuffix = "-native-qa"
             }
         }
         release {
@@ -124,13 +109,6 @@ android {
             }
         }
     }
-    sourceSets {
-        getByName("main") {
-            // AGP 9 built-in Kotlin does not compile added Kotlin files registered as Java sources.
-            if (waFlutterUiEnabled) kotlin.directories += "src/flutterBridge/java"
-        }
-    }
-
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -148,7 +126,6 @@ tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach 
 }
 
 dependencies {
-    if (waFlutterUiEnabled) implementation(project(":flutter"))
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.activity.compose)
@@ -181,6 +158,10 @@ dependencies {
     // Networking for Supabase Client
     implementation(libs.okhttp)
 
+    androidTestImplementation(platform(libs.androidx.compose.bom))
+    androidTestImplementation("androidx.compose.ui:ui-test-junit4")
+    androidTestImplementation("androidx.test:runner:1.6.2")
+    androidTestImplementation("androidx.test.ext:junit:1.2.1")
     // Testing
     testImplementation(libs.junit)
     testImplementation(libs.robolectric)

@@ -74,15 +74,30 @@ object CaptureReviewEngine {
 
         // 2. Direct 1-to-1 Chat rules:
         val cleanTitle = title.trim()
-        val hasLettersInTitle = cleanTitle.any { it.isLetter() }
+
 
         // Check if title itself is a phone number (typical WhatsApp notification from unsaved sender)
         if (cleanTitle.isNotBlank()) {
             val titleNumbers = PhoneNumberHelper.extractPhoneNumbers(cleanTitle, defaultCountryCode)
             if (titleNumbers.isNotEmpty()) {
+                val direct = CustomerNumbers.manual(cleanTitle, defaultCountryCode)
+                if (direct == null || titleNumbers.size != 1) {
+                    return (titleNumbers + PhoneNumberHelper.extractPhoneNumbers(
+                        "$text $bigText", defaultCountryCode
+                    )).distinctBy { PhoneNumberHelper.normalize(it, defaultCountryCode) }
+                        .map { raw ->
+                            CaptureEvaluation.NeedsReview(
+                                rawNumber = raw,
+                                normalizedNumber = PhoneNumberHelper.normalize(raw, defaultCountryCode),
+                                senderTitle = cleanTitle,
+                                source = source,
+                                reason = "هوية المرسل غير مؤكدة، راجع الرقم قبل الحفظ"
+                            )
+                        }
+                }
                 val candidate = titleNumbers.first()
                 val normalized = PhoneNumberHelper.normalize(candidate, defaultCountryCode)
-                if (PhoneNumberHelper.isValidPhoneNumber(normalized)) {
+                if (normalized == direct && PhoneNumberHelper.isValidPhoneNumber(normalized)) {
                     val results = mutableListOf<CaptureEvaluation>()
                     results.add(
                         CaptureEvaluation.Confirmed(
@@ -101,7 +116,7 @@ object CaptureReviewEngine {
                         val additionalNumbers = bodyNumbers.filter {
                             val norm = PhoneNumberHelper.normalize(it, defaultCountryCode)
                             norm != normalized && PhoneNumberHelper.isValidPhoneNumber(norm)
-                        }.distinct()
+                        }.distinctBy { PhoneNumberHelper.normalize(it, defaultCountryCode) }
 
                         for (rawNum in additionalNumbers) {
                             val norm = PhoneNumberHelper.normalize(rawNum, defaultCountryCode)

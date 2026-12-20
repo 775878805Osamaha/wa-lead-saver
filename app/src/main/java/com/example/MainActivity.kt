@@ -113,7 +113,6 @@ import com.example.ui.screens.DashboardScreen
 import com.example.ui.screens.HistoryScreen
 import com.example.ui.screens.LeadDetailsScreen
 import com.example.ui.screens.LeadsScreen
-import com.example.ui.screens.FlutterLoginAppearance
 import com.example.ui.screens.LoginScreen
 import com.example.ui.screens.QueueScreen
 import com.example.ui.screens.ResetPasswordScreen
@@ -149,16 +148,11 @@ internal fun resolveFlutterLoginRoute(
 class MainActivity : ComponentActivity() {
     private lateinit var mainViewModel: MainViewModel
     private var pendingIntentUri by mutableStateOf<android.net.Uri?>(null)
-    private var pendingFlutterTool by mutableStateOf<String?>(null)
-    private var openedFromFlutterForLogin by mutableStateOf(false)
-    private var pendingFlutterSettings by mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         pendingIntentUri = intent?.data
-        pendingFlutterTool = intent?.getStringExtra("wa_flutter_native_tool")
-        openedFromFlutterForLogin = intent?.getBooleanExtra("wa_flutter_native_login", false) == true
-        pendingFlutterSettings = intent?.getBooleanExtra("wa_flutter_native_settings", false) == true
+        window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
         enableEdgeToEdge()
         setContent {
             WALeadSaverTheme {
@@ -193,19 +187,7 @@ class MainActivity : ComponentActivity() {
                 val authState by authViewModel.authState.collectAsStateWithLifecycle()
                 val activeRecoverySession by authViewModel.activeRecoverySession.collectAsStateWithLifecycle()
                 var showAdminDashboard by remember { mutableStateOf(false) }
-                val loginRoute = resolveFlutterLoginRoute(
-                    openedFromFlutterForLogin, authState, activeRecoverySession != null
-                )
-                LaunchedEffect(loginRoute) {
-                    if (loginRoute == FlutterLoginRoute.RETURN_TO_FLUTTER) {
-                        // Keep the handoff flag set until the native activity
-                        // finishes: clearing it would briefly show MainScreen.
-                        finish()
-                    }
-                }
-
-                // Recovery always takes priority, including a new deep link.
-                if (loginRoute == FlutterLoginRoute.RECOVERY) {
+                if (activeRecoverySession != null) {
                     ResetPasswordScreen(
                         authViewModel = authViewModel,
                         recoverySession = activeRecoverySession,
@@ -218,31 +200,14 @@ class MainActivity : ComponentActivity() {
                             pendingIntentUri = null
                         }
                     )
-                } else if (loginRoute == FlutterLoginRoute.CHECKING ||
-                    loginRoute == FlutterLoginRoute.RETURN_TO_FLUTTER) {
-                    FlutterLoginAppearance {
-                        Surface(
-                            modifier = Modifier.fillMaxSize(),
-                            color = MaterialTheme.colorScheme.background
-                        ) {
-                            Box(
-                                modifier = Modifier.fillMaxSize(),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                CircularProgressIndicator(
-                                    modifier = Modifier.testTag("flutter_auth_handoff_wait")
-                                )
-                            }
-                        }
+                } else if (authState is AuthState.Initializing) {
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator()
                     }
-                } else if (loginRoute == FlutterLoginRoute.LOGIN) {
-                    FlutterLoginAppearance {
-                        LoginScreen(
-                            authViewModel = authViewModel,
-                            reasonMessage = "تسجيل الدخول مطلوب لاستخدام واجهة Flutter",
-                            onDismiss = { finish() }
-                        )
-                    }
+                } else if (authState !is AuthState.AuthenticatedUser && authState !is AuthState.AuthenticatedAdmin) {
+                    LoginScreen(authViewModel = authViewModel,
+                        reasonMessage = "سجّل الدخول للوصول إلى العملاء",
+                        onDismiss = { finish() })
                 } else if (authState is AuthState.AuthenticatedAdmin && showAdminDashboard) {
                     AdminDashboardScreen(
                         authViewModel = authViewModel,
@@ -255,17 +220,7 @@ class MainActivity : ComponentActivity() {
                     MainScreen(
                         viewModel = viewModel,
                         authViewModel = authViewModel,
-                        onOpenAdminDashboard = { showAdminDashboard = true },
-                        requestedNativeTool = pendingFlutterTool,
-                        requestedNativeSettings = pendingFlutterSettings,
-                        onNativeSettingsHandled = {
-                            pendingFlutterSettings = false
-                            intent?.removeExtra("wa_flutter_native_settings")
-                        },
-                        onNativeToolHandled = {
-                            pendingFlutterTool = null
-                            intent?.removeExtra("wa_flutter_native_tool")
-                        }
+                        onOpenAdminDashboard = { showAdminDashboard = true }
                     )
                 }
             }
@@ -276,15 +231,6 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         pendingIntentUri = intent.data
-        if (intent.getBooleanExtra("wa_flutter_native_login", false)) {
-            openedFromFlutterForLogin = true
-        }
-        if (intent.getBooleanExtra("wa_flutter_native_settings", false)) {
-            pendingFlutterSettings = true
-        }
-        intent.getStringExtra("wa_flutter_native_tool")?.let {
-            pendingFlutterTool = it
-        }
     }
 }
 
@@ -797,15 +743,7 @@ fun MainScreen(
                             showLoginDialog = true
                         },
                         onOpenAdmin = onOpenAdminDashboard,
-                        onOpenFlutterUi = if (BuildConfig.WA_FLUTTER_BRIDGE_ENABLED) {
-                            {
-                                context.startActivity(
-                                    android.content.Intent().setClassName(
-                                        context, "com.example.flutterbridge.WaFlutterHostActivity"
-                                    )
-                                )
-                            }
-                        } else null,
+                        onOpenFlutterUi = null,
                         onLogout = { authViewModel?.logout() },
                         isNotificationListenerActiveState = isListenerActive,
                         hasContactsPermissionState = hasContactsPermission,

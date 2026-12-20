@@ -1,16 +1,16 @@
 package com.example.ui.theme
 
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 
-private val AppColorScheme = darkColorScheme(
+private val AppColorScheme = lightColorScheme(
     primary = ColorBrandGreen,
     onPrimary = ColorScreenBackground,
     primaryContainer = ColorBrandGreenTranslucent,
     onPrimaryContainer = ColorBrandGreen,
     secondary = ColorBrandGreenDark,
-    onSecondary = ColorTextPrimary,
+    onSecondary = ColorCardBackground,
     secondaryContainer = ColorBrandGreenTranslucent,
     onSecondaryContainer = ColorBrandGreen,
     tertiary = ColorAccentBlue,

@@ -1,0 +1,51 @@
+name: Native customers Android 13
+on:
+  push:
+    branches: ['feature/native-customer-desk-20261220']
+permissions:
+  contents: read
+concurrency:
+  group: native-customers-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+      - name: Unit tests and native QA build
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon -PwaInstallableTest=true :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest
+          python3 - <<'PY'
+          import glob, zipfile, xml.etree.ElementTree as ET
+          suites = [ET.parse(f).getroot() for f in glob.glob('app/build/test-results/testDebugUnitTest/*.xml')]
+          assert any('NativeCustomerTest' in s.get('name','') for s in suites)
+          print("JUnit passed",sum(int(s.get("tests")) for s in suites))
+          with zipfile.ZipFile('app/build/outputs/apk/debug/app-debug.apk') as z:
+              assert not any(p.endswith('libflutter.so') or 'flutter_assets/' in p for p in z.namelist())
+              print("No Flutter engine or assets")
+          PY
+      - name: Enable emulator acceleration
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 33
+          arch: x86_64
+          disable-animations: true
+          script: |
+            ./gradlew --no-daemon -PwaInstallableTest=true :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.example.CustomerDeskTest
+            adb install -r app/build/outputs/apk/debug/app-debug.apk
+            adb shell am start -W -n com.example.waleadsaver.flutterqa/com.example.NativeLauncher
+            sleep 5
+            adb shell pidof com.example.waleadsaver.flutterqa

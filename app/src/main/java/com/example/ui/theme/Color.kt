@@ -4,38 +4,38 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 
 // ==========================================
-// WA Lead Saver - Professional Dark Identity Palette
+// WA Lead Saver - Light Identity Palette
 // ==========================================
 
-// 1. Core Surfaces & Backgrounds (Warm Black #0a0d0b, Card #121713, Border #1f271f)
-val ColorScreenBackground = Color(0xFF0A0D0B)   // #0a0d0b
-val ColorHeaderStart = Color(0xFF0F2D22)        // #0f2d22
-val ColorHeaderEnd = Color(0xFF0A1D16)          // #0a1d16
-val ColorCardBackground = Color(0xFF121713)     // #121713
-val ColorCardBorder = Color(0xFF1F271F)         // #1f271f
+// Core surfaces
+val ColorScreenBackground = Color(0xFFF3F6FA)
+val ColorHeaderStart = Color(0xFF0F2D22)
+val ColorHeaderEnd = Color(0xFF0A1D16)
+val ColorCardBackground = Color(0xFFFFFFFF)
+val ColorCardBorder = Color(0xFFD9E3EB)
 
 // 2. Typography
-val ColorTextPrimary = Color(0xFFF0F5F2)        // #f0f5f2
-val ColorTextSecondary = Color(0xFF8B958F)      // #8b958f
-val ColorTextMuted = Color(0xFF7A8580)          // #7a8580
-val ColorTextSubtle = Color(0xFF6E786F)         // #6e786f
+val ColorTextPrimary = Color(0xFF122942)
+val ColorTextSecondary = Color(0xFF485F73)
+val ColorTextMuted = Color(0xFF536A7C)
+val ColorTextSubtle = Color(0xFF586F7E)
 
-// 3. Brand WhatsApp Green (#2ee671 and #16a34a)
-val ColorBrandGreen = Color(0xFF2EE671)         // #2ee671
-val ColorBrandGreenDark = Color(0xFF16A34A)     // #16a34a
-val ColorBrandGreenTranslucent = Color(0x242EE671) // rgba(46, 230, 113, 0.14)
-val ColorBrandGreenGlow = Color(0x282EE671)     // subtle green drop shadow
-val ColorNotificationGlowSubtle = Color(0x0F2EE671) // 6% alpha subtle glow
+// Brand
+val ColorBrandGreen = Color(0xFF00766B)
+val ColorBrandGreenDark = Color(0xFF07594F)
+val ColorBrandGreenTranslucent = Color(0x2400766B)
+val ColorBrandGreenGlow = Color(0x2800766B)
+val ColorNotificationGlowSubtle = Color(0x0F00766B)
 
 // 4. Accent & Neutral Tints
-val ColorAccentBlue = Color(0xFF7FA6E6)         // #7fa6e6
-val ColorAccentBlueTranslucent = Color(0x245A8CE6) // rgba(90, 140, 230, 0.14)
+val ColorAccentBlue = Color(0xFF245DAB)
+val ColorAccentBlueTranslucent = Color(0x245A8CE6)
 
-val ColorAlertAmber = Color(0xFFE6A032)         // #e6a032
-val ColorAlertAmberTranslucent = Color(0x24E6A032) // rgba(230, 160, 50, 0.14)
+val ColorAlertAmber = Color(0xFF905600)
+val ColorAlertAmberTranslucent = Color(0x24905600)
 
-val ColorDangerRed = Color(0xFFE05252)          // #e05252
-val ColorDangerRedTranslucent = Color(0x24E05252) // rgba(224, 82, 82, 0.14)
+val ColorDangerRed = Color(0xFFBA3347)
+val ColorDangerRedTranslucent = Color(0x24BA3347)
 
 // 5. Gradients
 val HeaderGradient = Brush.verticalGradient(
@@ -47,7 +47,7 @@ val BrandGreenGradient = Brush.horizontalGradient(
 )
 
 val AccuracyProgressGradient = Brush.horizontalGradient(
-    colors = listOf(Color(0xFF16A34A), Color(0xFF2EE671))
+    colors = listOf(Color(0xFF07594F), Color(0xFF00766B))
 )
 
 val BrandGreenGradientVertical = Brush.verticalGradient(

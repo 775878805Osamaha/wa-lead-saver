@@ -49,6 +49,7 @@ import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.foundation.layout.Box
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -117,7 +118,12 @@ fun DashboardScreen(
                     .padding(horizontal = 16.dp, vertical = 14.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                // 1. Notification Status Confirmation Card
+                Text("نظرة عامة", fontSize = 26.sp, fontWeight = FontWeight.Bold, color = ColorTextPrimary)
+                Text(
+                    if (inQueue == 0) "لا توجد أرقام بانتظار الحفظ" else "بانتظار الحفظ أو المراجعة · $inQueue",
+                    fontSize = 14.sp, color = com.example.ui.theme.ColorTextSecondary
+                )
+                // Connection health
                 NotificationStatusCard(
                     isActive = isNotificationListenerActive,
                     onOpenSettingsClick = onOpenNotificationSettings
@@ -133,13 +139,7 @@ fun DashboardScreen(
                     onSyncClick = onRefresh
                 )
 
-                // 3. Capture Accuracy Monitor Card
-                CaptureAccuracyDashboard(
-                    stats = stats,
-                    onRunBenchmark = onRunBenchmark
-                )
-
-                // 4. Quick Tools Section (أدوات سريعة)
+                // Quick Tools Section (أدوات سريعة)
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
                     text = "أدوات سريعة",
@@ -151,7 +151,7 @@ fun DashboardScreen(
 
                 SnapAndSaveCard(onClick = onSnapAndSave)
                 SaveExistingContactsCard(onClick = onOpenSaveExistingContacts)
-                DiagnosticAuditLogCard(onClick = onViewAuditLog)
+
 
                 // 5. Auto-Save Configuration Card
                 AutoSaveLeadsCard(
@@ -165,6 +165,14 @@ fun DashboardScreen(
                     onViewAllClick = onViewAuditLog
                 )
 
+                var diagnostics by remember { androidx.compose.runtime.mutableStateOf(false) }
+                androidx.compose.material3.TextButton(onClick = { diagnostics = !diagnostics }) {
+                    Text(if (diagnostics) "إخفاء أدوات الفحص" else "فحص الالتقاط وسجل العمليات")
+                }
+                if (diagnostics) {
+                    CaptureAccuracyDashboard(stats = stats, onRunBenchmark = onRunBenchmark)
+                    DiagnosticAuditLogCard(onClick = onViewAuditLog)
+                }
                 // Clearance for floating bottom bar
                 Spacer(modifier = Modifier.height(84.dp))
             }
