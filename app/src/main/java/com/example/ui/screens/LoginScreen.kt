@@ -98,8 +98,8 @@ import com.example.ui.theme.ColorTextPrimary
 import com.example.ui.theme.ColorTextSecondary
 import com.example.viewmodel.AuthViewModel
 
-// Scoped to the Flutter QA hand-off; the production native theme is unchanged.
-private val LocalFlutterLoginAppearance = compositionLocalOf { false }
+// Native sign-in uses the same light surfaces as the customer desk.
+private val LocalFlutterLoginAppearance = compositionLocalOf { true }
 
 internal class LoginPalette(val light: Boolean) {
     val background = if (light) Color(0xFFF7FAF8) else ColorScreenBackground

@@ -171,10 +171,19 @@ class MainActivity : ComponentActivity() {
                     }
                 }
 
+                var stopped by remember { mutableStateOf(false) }
                 val lifecycleOwner = LocalLifecycleOwner.current
                 DisposableEffect(lifecycleOwner) {
                     val observer = LifecycleEventObserver { _, event ->
+                        if (event == Lifecycle.Event.ON_STOP) stopped = true
                         if (event == Lifecycle.Event.ON_RESUME) {
+                            if (stopped) {
+                                stopped = false
+                                val state = authViewModel.authState.value
+                                if (state is AuthState.AuthenticatedUser || state is AuthState.AuthenticatedAdmin) {
+                                    authViewModel.checkSession()
+                                }
+                            }
                             viewModel.refreshStatuses()
                         }
                     }
@@ -187,6 +196,12 @@ class MainActivity : ComponentActivity() {
                 val authState by authViewModel.authState.collectAsStateWithLifecycle()
                 val activeRecoverySession by authViewModel.activeRecoverySession.collectAsStateWithLifecycle()
                 var showAdminDashboard by remember { mutableStateOf(false) }
+                val license by viewModel.licenseStatus.collectAsStateWithLifecycle()
+                LaunchedEffect(authState) {
+                    if (authState is AuthState.AuthenticatedUser || authState is AuthState.AuthenticatedAdmin) {
+                        viewModel.refreshStatuses()
+                    }
+                }
                 if (activeRecoverySession != null) {
                     ResetPasswordScreen(
                         authViewModel = authViewModel,
@@ -200,7 +215,7 @@ class MainActivity : ComponentActivity() {
                             pendingIntentUri = null
                         }
                     )
-                } else if (authState is AuthState.Initializing) {
+                } else if (stopped || authState is AuthState.Initializing) {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         CircularProgressIndicator()
                     }
@@ -208,6 +223,18 @@ class MainActivity : ComponentActivity() {
                     LoginScreen(authViewModel = authViewModel,
                         reasonMessage = "سجّل الدخول للوصول إلى العملاء",
                         onDismiss = { finish() })
+                } else if (license !is LicenseStatus.Active && license !is LicenseStatus.PendingActivation) {
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(license.displayStatusText)
+                            androidx.compose.material3.TextButton(onClick = { authViewModel.checkSession() }) {
+                                Text("إعادة التحقق")
+                            }
+                            androidx.compose.material3.TextButton(onClick = { authViewModel.logout() }) {
+                                Text("تسجيل الخروج")
+                            }
+                        }
+                    }
                 } else if (authState is AuthState.AuthenticatedAdmin && showAdminDashboard) {
                     AdminDashboardScreen(
                         authViewModel = authViewModel,
@@ -354,11 +381,7 @@ fun MainScreen(
         viewModel.refreshStatuses()
     }
 
-    LaunchedEffect(Unit) {
-        if (!hasContactsPermission) {
-            permissionLauncher.launch(permissionsToRequest.toTypedArray())
-        }
-    }
+    // Ask for contacts permission only from a user action.
 
     LaunchedEffect(userMessage) {
         userMessage?.let { msg ->

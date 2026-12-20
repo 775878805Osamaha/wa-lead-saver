@@ -102,7 +102,7 @@ fun AppTopBar(
                             Icon(
                                 imageVector = Icons.AutoMirrored.Filled.Chat,
                                 contentDescription = "WhatsApp",
-                                tint = Color(0xFF0A0D0B),
+                                tint = Color.White,
                                 modifier = Modifier.size(22.dp)
                             )
                         }
@@ -112,7 +112,7 @@ fun AppTopBar(
                             verticalArrangement = Arrangement.Center
                         ) {
                             Text(
-                                text = "WA Lead Saver",
+                                text = "إدارة العملاء",
                                 color = ColorTextPrimary,
                                 fontSize = 18.sp,
                                 fontWeight = FontWeight.Bold,
