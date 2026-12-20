@@ -19,7 +19,6 @@ class WhatsAppNotificationListenerService : NotificationListenerService() {
     private lateinit var settingsDataStore: SettingsDataStore
     private lateinit var repository: LeadRepository
 
-    private val cachedSettings = java.util.concurrent.atomic.AtomicReference(com.example.data.datastore.AppSettings())
 
     override fun onCreate() {
         super.onCreate()
@@ -27,11 +26,7 @@ class WhatsAppNotificationListenerService : NotificationListenerService() {
         val database = AppDatabase.getDatabase(appCtx)
         settingsDataStore = SettingsDataStore(appCtx)
         repository = LeadRepository(appCtx, database, settingsDataStore)
-        serviceScope.launch {
-            settingsDataStore.settingsFlow.collect { settings ->
-                cachedSettings.set(settings)
-            }
-        }
+
     }
 
     override fun onDestroy() {
@@ -52,16 +47,12 @@ class WhatsAppNotificationListenerService : NotificationListenerService() {
 
         val source = if (isBusinessWhatsApp) "WhatsApp Business" else "WhatsApp"
 
-        val currentSettings = cachedSettings.get()
-        if (isStandardWhatsApp && !currentSettings.monitorWhatsApp) {
-            return
-        }
-        if (isBusinessWhatsApp && !currentSettings.monitorWhatsAppBusiness) {
-            return
-        }
-
         serviceScope.launch {
-            val settings = cachedSettings.get()
+            // Never process a notification with guessed settings at cold start.
+            val settings = settingsDataStore.settingsFlow.first()
+            if (isStandardWhatsApp && !settings.monitorWhatsApp) return@launch
+            if (isBusinessWhatsApp && !settings.monitorWhatsAppBusiness) return@launch
+            if (!repository.checkLicense().isSaveAllowed) return@launch
 
             val notification = sbn.notification ?: return@launch
             val extras = notification.extras ?: return@launch
@@ -102,7 +93,7 @@ class WhatsAppNotificationListenerService : NotificationListenerService() {
                     com.example.data.model.CaptureEvaluation.Excluded(
                         reason = "إشعار نظام ومزامنة مستبعد",
                         source = source,
-                        candidatePreview = title.ifBlank { "WhatsApp System" },
+                        candidatePreview = "WhatsApp System",
                         category = com.example.data.model.ExcludeCategory.SYSTEM_NOTIFICATION
                     )
                 )

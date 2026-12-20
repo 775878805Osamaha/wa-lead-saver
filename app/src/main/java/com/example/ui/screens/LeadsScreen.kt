@@ -194,6 +194,18 @@ fun LeadsScreen(
                         }) { Text("إعادة ضبط") }
                     }
                 }
+                if (filters || selectedSource != null) {
+                    Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp)) {
+                        TextButton(onClick = { onSourceFilterChange(null) }) {
+                            Text(if (selectedSource == null) "✓ كل المصادر" else "كل المصادر")
+                        }
+                        LeadSource.entries.forEach { source ->
+                            TextButton(onClick = { onSourceFilterChange(source) }) {
+                                Text(if (source == selectedSource) "✓ ${source.arabicTitle}" else source.arabicTitle)
+                            }
+                        }
+                    }
+                }
                 // Search
                 Box(
                     modifier = Modifier

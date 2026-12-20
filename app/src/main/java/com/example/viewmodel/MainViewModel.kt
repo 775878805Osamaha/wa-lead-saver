@@ -97,7 +97,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
 
         if (params.source != null) {
-            list = list.filter { it.source.equals(params.source.name, ignoreCase = true) }
+            list = list.filter { LeadSource.fromString(it.source) == params.source }
         }
 
         val now = System.currentTimeMillis()
@@ -277,7 +277,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 when (val res = repository.saveLead(lead)) {
                     is SaveLeadResult.Success -> _userMessage.value = "Contact saved successfully"
                     is SaveLeadResult.Duplicate -> _userMessage.value = "Contact already exists"
-                    is SaveLeadResult.MissingPermission -> _userMessage.value = "Contacts permission required to save contacts"
+                    is SaveLeadResult.MissingPermission -> _userMessage.value = "اسمح بالوصول إلى جهات الاتصال من الإعدادات للحفظ"
                     is SaveLeadResult.Failed -> _userMessage.value = "Failed to save contact"
                     is SaveLeadResult.AccountStopped -> _userMessage.value = res.message
                     is SaveLeadResult.LicenseBlocked -> _userMessage.value = res.message
@@ -301,9 +301,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 if (result.isStopped) {
                     _userMessage.value = result.blockedMessage ?: "الحساب متوقف من الإدارة."
                 } else if (result.missingPermission) {
-                    _userMessage.value = "Contacts permission required to save contacts"
+                    _userMessage.value = "اسمح بالوصول إلى جهات الاتصال من الإعدادات للحفظ"
                 } else {
-                    _userMessage.value = "Saved ${result.savedCount} leads. Skipped ${result.duplicateCount} duplicates."
+                    _userMessage.value = "تم الحفظ: ${result.savedCount} · المكرر: ${result.duplicateCount} · تبقى أرقام المراجعة للتأكيد الفردي"
                 }
             } finally {
                 _isSavingLeads.value = false

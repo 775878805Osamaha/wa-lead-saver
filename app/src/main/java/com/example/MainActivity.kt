@@ -766,7 +766,6 @@ fun MainScreen(
                             showLoginDialog = true
                         },
                         onOpenAdmin = onOpenAdminDashboard,
-                        onOpenFlutterUi = null,
                         onLogout = { authViewModel?.logout() },
                         isNotificationListenerActiveState = isListenerActive,
                         hasContactsPermissionState = hasContactsPermission,
