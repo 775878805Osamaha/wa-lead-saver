@@ -1,10 +1,22 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../data/gateway.dart';
 import '../data/page_guard.dart';
 import '../theme/wa_theme.dart';
 import '../widgets/shared.dart';
+
+// Keep country-code interpretation and duplicate checks in the native host.
+String? _manualPhone(String input) {
+  if (input.length > 24) return null;
+  final digits = input.trim().replaceAllMapped(RegExp(r'[٠-٩۰-۹]'), (match) {
+    final code = match[0]!.codeUnitAt(0);
+    return (code - (code >= 0x06F0 ? 0x06F0 : 0x0660)).toString();
+  });
+  final compact = digits.replaceAll(RegExp(r'[ ()\u00a0\u202f-]'), '');
+  return RegExp(r'^\+?[0-9]{7,24}$').hasMatch(compact) ? compact : null;
+}
 
 class LeadsPage extends StatefulWidget {
   const LeadsPage({
@@ -183,7 +195,8 @@ class _LeadsPageState extends State<LeadsPage> with WidgetsBindingObserver {
     setState(() => _manualAddOpen = true);
     try {
     String name = '';
-    String phone = '';
+    String? phone;
+    bool invalidPhone = false;
     final newLead = await showDialog<({String name, String phone})>(
       context: context,
       builder: (dialogContext) => StatefulBuilder(
@@ -207,12 +220,16 @@ class _LeadsPageState extends State<LeadsPage> with WidgetsBindingObserver {
                 keyboardType: TextInputType.phone,
                 textDirection: TextDirection.ltr,
                 maxLength: 24,
-                decoration: const InputDecoration(
+                maxLengthEnforcement: MaxLengthEnforcement.none,
+                decoration: InputDecoration(
+                  errorText: invalidPhone ? 'تحقق من الصيغة والطول (٧ أرقام على الأقل)' : null,
                   labelText: 'رقم الهاتف',
                   hintText: '+967...',
                 ),
-                onChanged: (value) =>
-                    updateDialog(() => phone = value),
+                onChanged: (value) => updateDialog(() {
+                  phone = _manualPhone(value);
+                  invalidPhone = value.isNotEmpty && phone == null;
+                }),
               ),
               const SizedBox(height: 8),
               const Text(
@@ -228,11 +245,11 @@ class _LeadsPageState extends State<LeadsPage> with WidgetsBindingObserver {
             ),
             FilledButton(
               key: const Key('submit_manual_lead'),
-              onPressed: phone.trim().length < 7
+              onPressed: phone == null
                   ? null
                   : () => Navigator.pop(dialogContext, (
                       name: name.trim(),
-                      phone: phone.trim(),
+                      phone: phone!,
                     )),
               child: const Text('إضافة إلى العملاء'),
             ),
