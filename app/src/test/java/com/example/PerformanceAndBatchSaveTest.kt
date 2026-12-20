@@ -99,7 +99,9 @@ class PerformanceAndBatchSaveTest {
     fun testBatchSave10LeadsWithProgressReporting() = runTest {
         val leadCount = 10
         val leads = (1..leadCount).map { i ->
-            val num = "+96777139013$i"
+            // Keep all ten fixtures at nine local digits. Appending "10"
+            // previously generated the overlong number exercised below.
+            val num = "+967${771390130 + i}"
             val norm = PhoneNumberHelper.normalize(num)
             val name = ContactNamingHelper.generateContactName(norm)
             LeadEntity(
@@ -135,6 +137,17 @@ class PerformanceAndBatchSaveTest {
         val secondBatchResult = repository.saveAllQueued()
         assertEquals(0, secondBatchResult.savedCount)
         assertEquals(0, secondBatchResult.duplicateCount) // already marked saved, so 0 left in queue
+    }
+
+    @Test
+    fun overlongLegacyNumberStaysInQueue() = runTest {
+        val number = "+9677713901310"
+        assertFalse(PhoneNumberHelper.isValidPhoneNumber(number))
+        val id = database.leadDao().insertLead(
+            LeadEntity(phoneNumber = number, normalizedNumber = number)
+        )
+        assertEquals(0, repository.saveAllQueued().savedCount)
+        assertFalse(database.leadDao().getLeadById(id)!!.isSaved)
     }
 
     @Test
