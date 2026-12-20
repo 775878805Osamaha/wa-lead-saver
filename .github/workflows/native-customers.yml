@@ -25,8 +25,17 @@ jobs:
           packages: 'platform-tools platforms;android-36 build-tools;36.0.0'
       - name: Unit tests and native QA build
         run: |
+          set -eo pipefail
           chmod +x gradlew
-          ./gradlew --no-daemon -PwaInstallableTest=true :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest
+          for attempt in 1 2 3 4; do
+            if ./gradlew --no-daemon -PwaInstallableTest=true :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest 2>&1 | tee "$RUNNER_TEMP/native-build.log"; then
+              break
+            fi
+            if [ "$attempt" = 4 ] || ! grep -Eq "could not resolve plugin artifact|Could not (GET|HEAD|download)|Read timed out" "$RUNNER_TEMP/native-build.log"; then
+              exit 1
+            fi
+            sleep $((attempt * 10))
+          done
           python3 - <<'PY'
           import glob, zipfile, xml.etree.ElementTree as ET
           suites = [ET.parse(f).getroot() for f in glob.glob('app/build/test-results/testDebugUnitTest/*.xml')]
