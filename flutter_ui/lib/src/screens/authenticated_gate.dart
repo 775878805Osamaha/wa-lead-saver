@@ -35,7 +35,11 @@ class _AuthenticatedGateState extends State<AuthenticatedGate>
   void _reload() {
     if (mounted) {
       widget.onLock?.call();
-      ScaffoldMessenger.maybeOf(context)?.clearSnackBars();
+      // Clear the queue first so removing the visible notice cannot promote
+      // another customer notice. Skip the exit animation on the login screen.
+      final messenger = ScaffoldMessenger.maybeOf(context);
+      messenger?.clearSnackBars();
+      messenger?.removeCurrentSnackBar();
       setState(() {
         _access = _checkAccess();
       });
