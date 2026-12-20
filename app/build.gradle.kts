@@ -93,7 +93,7 @@ android {
     buildTypes {
         debug {
             if (waInstallableTest) {
-                applicationIdSuffix = ".flutterqa"
+                applicationIdSuffix = ".nativeqa"
                 versionNameSuffix = "-native-qa"
             }
         }

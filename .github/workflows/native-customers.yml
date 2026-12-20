@@ -24,8 +24,12 @@ jobs:
         with:
           packages: 'platform-tools platforms;android-36 build-tools;36.0.0'
       - name: Unit tests and native QA build
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL || vars.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY || vars.SUPABASE_ANON_KEY }}
         run: |
           set -eo pipefail
+          if [[ -n "$SUPABASE_URL" && -n "$SUPABASE_ANON_KEY" ]]; then echo "Client configuration present"; else echo "::warning::Client configuration incomplete"; fi
           chmod +x gradlew
           for attempt in 1 2 3 4; do
             if ./gradlew --no-daemon -PwaInstallableTest=true :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest 2>&1 | tee "$RUNNER_TEMP/native-build.log"; then
@@ -45,6 +49,18 @@ jobs:
               assert not any(p.endswith('libflutter.so') or 'flutter_assets/' in p for p in z.namelist())
               print("No Flutter engine or assets")
           PY
+      - name: Verify signed native package
+        run: |
+          mkdir verified
+          cp app/build/outputs/apk/debug/app-debug.apk verified/WA-Customers-Native-1.0.apk
+          cd verified
+          tools="$ANDROID_HOME/build-tools/36.0.0"
+          "$tools/apksigner" verify --verbose --print-certs *.apk
+          "$tools/aapt" dump badging *.apk > ../badging.txt
+          grep -E '^(package:|native-code:|launchable-activity:|sdkVersion:)' ../badging.txt
+          grep -q "package: name='com.example.waleadsaver.nativeqa'" ../badging.txt
+          if grep -q '^native-code:' ../badging.txt; then grep -q "arm64-v8a" ../badging.txt; fi
+          sha256sum *.apk | tee SHA256SUMS.txt
       - name: Enable emulator acceleration
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -57,7 +73,14 @@ jobs:
           disable-animations: true
           script: |
             ./gradlew --no-daemon -PwaInstallableTest=true :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.example.CustomerDeskTest
-            adb install -r app/build/outputs/apk/debug/app-debug.apk
-            adb shell am start -W -n com.example.waleadsaver.flutterqa/com.example.NativeLauncher
+            adb install -r verified/WA-Customers-Native-1.0.apk
+            adb shell am start -W -n com.example.waleadsaver.nativeqa/com.example.NativeLauncher
             sleep 5
-            adb shell pidof com.example.waleadsaver.flutterqa
+            adb shell pidof com.example.waleadsaver.nativeqa
+      - uses: actions/upload-artifact@v4
+        with:
+          name: WA-Customers-Native-1.0
+          path: verified/
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 0
