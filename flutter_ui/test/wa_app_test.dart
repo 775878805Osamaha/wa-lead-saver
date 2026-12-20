@@ -343,11 +343,19 @@ void main() {
       find.byKey(const Key('submit_manual_lead')),
     );
     expect(submit.onPressed, isNull);
+    for (final invalid in ['abcdefg', '123-456', '12+34567', '1234567890123456789012345']) {
+      await tester.enterText(find.byKey(const Key('manual_lead_phone')), invalid);
+      await tester.pumpAndSettle();
+      expect(tester.widget<FilledButton>(
+        find.byKey(const Key('submit_manual_lead')),
+      ).onPressed, isNull);
+      expect(gateway.manuallyCreatedPhones, isEmpty);
+    }
     await tester.enterText(
       find.byKey(const Key('manual_lead_name')), 'عميل جديد',
     );
     await tester.enterText(
-      find.byKey(const Key('manual_lead_phone')), '+967777123456',
+      find.byKey(const Key('manual_lead_phone')), '+٩٦٧ ۷۷۷-۱۲۳-۴۵۶',
     );
     await tester.pumpAndSettle();
     tester.testTextInput.hide();
