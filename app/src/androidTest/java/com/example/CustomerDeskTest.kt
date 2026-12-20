@@ -19,6 +19,23 @@ import org.junit.Test
 class CustomerDeskTest {
     @get:Rule val ui = createComposeRule()
 
+    @Test fun notificationPolicyAndCustomerCsv() {
+        val phone = "+967771582643"
+        for (source in listOf("WhatsApp", "WhatsApp Business")) {
+            fun evaluate(title: String, body: String, group: Boolean) =
+                com.example.util.CaptureReviewEngine.evaluateNotification(
+                    group, true, title, body, "", "", "", source, "+967")
+            org.junit.Assert.assertTrue(evaluate(phone, "", false).single() is CaptureEvaluation.Confirmed)
+            org.junit.Assert.assertTrue(evaluate("مرسل", phone, false).single() is CaptureEvaluation.NeedsReview)
+            org.junit.Assert.assertTrue(evaluate(phone, "", true).none { it is CaptureEvaluation.Confirmed })
+        }
+        val out = java.io.StringWriter()
+        com.example.util.CsvExportHelper.writeCustomers(out,
+            listOf(LeadEntity(phoneNumber = phone, displayName = "=1+1", notes = "not-exported")))
+        org.junit.Assert.assertTrue(out.toString().contains("'=1+1"))
+        org.junit.Assert.assertFalse(out.toString().contains("not-exported"))
+    }
+
     @Test fun concurrentRepositoryWrites() {
         val ctx = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext
         val db = androidx.room.Room.inMemoryDatabaseBuilder(ctx, AppDatabase::class.java).build()

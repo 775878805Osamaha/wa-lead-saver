@@ -267,7 +267,8 @@ class LeadRepository(
 
         // 3-Tier Policy Rule:
         // NEVER auto-save if decision is NEEDS_REVIEW! Only CONFIRMED leads can be auto-saved if autoSaveLeads is enabled!
-        return if (decision == CaptureDecision.CONFIRMED && currentSettings.autoSaveLeads) {
+        return if (decision == CaptureDecision.CONFIRMED && currentSettings.autoSaveLeads &&
+            ContactsHelper.hasContactsPermissions(context)) {
             val result = ContactsHelper.saveContact(context, contactName, normalized)
             if (result.isSuccess && result.getOrNull() == true) {
                 leadDao.insertLead(
@@ -415,7 +416,7 @@ class LeadRepository(
             return@withContext SaveLeadResult.LicenseBlocked(errMsg)
         }
 
-        if (!ContactsHelper.hasWritePermission(context)) {
+        if (!ContactsHelper.hasContactsPermissions(context)) {
             return@withContext SaveLeadResult.MissingPermission
         }
 
@@ -476,7 +477,7 @@ class LeadRepository(
             return@withContext BatchSaveResult(0, 0, false, isStopped = true, blockedMessage = errMsg)
         }
 
-        if (!ContactsHelper.hasWritePermission(context)) {
+        if (!ContactsHelper.hasContactsPermissions(context)) {
             return@withContext BatchSaveResult(0, 0, true)
         }
 
@@ -535,86 +536,23 @@ class LeadRepository(
         // Batch save new contacts to ContactsProvider
         if (leadsToSave.isNotEmpty()) {
             val contactsList = leadsToSave.map { it.second to it.third }
-            val batchResult = ContactsHelper.saveContactsBatch(context, contactsList)
-            if (batchResult.isSuccess && batchResult.getOrDefault(0) > 0) {
-                val successfulCount = batchResult.getOrDefault(0)
-                for (i in 0 until minOf(successfulCount, leadsToSave.size)) {
-                    val (lead, contactName, _) = leadsToSave[i]
-                    leadsToUpdate.add(
-                        lead.copy(
-                            isSaved = true,
-                            status = "SAVED",
-                            contactName = contactName,
-                            displayName = contactName,
-                            updatedAt = now
-                        )
-                    )
-                    historyRecords.add(
-                        HistoryEntity(
-                            phoneNumber = lead.normalizedNumber,
-                            contactName = contactName,
-                            source = lead.source,
-                            status = "Saved",
-                            details = "Bulk saved to Contacts"
-                        )
-                    )
+            val savedNumbers = ContactsHelper.saveContactNumbers(context, contactsList).getOrNull().orEmpty()
+            for ((lead, contactName, normalized) in leadsToSave) {
+                val confirmed = normalized in savedNumbers
+                if (confirmed) {
+                    leadsToUpdate.add(lead.copy(isSaved = true, status = "SAVED",
+                        contactName = contactName, displayName = contactName, updatedAt = now))
                     savedCount++
-                    currentProgress++
-                    onProgress?.invoke(currentProgress, total)
                 }
-                for (i in successfulCount until leadsToSave.size) {
-                    val (lead, contactName, _) = leadsToSave[i]
-                    historyRecords.add(
-                        HistoryEntity(
-                            phoneNumber = lead.normalizedNumber,
-                            contactName = contactName,
-                            source = lead.source,
-                            status = "Failed",
-                            details = "Bulk save failed for this contact"
-                        )
-                    )
-                    currentProgress++
-                    onProgress?.invoke(currentProgress, total)
-                }
-            } else {
-                // Fallback: Individual save with skipDuplicateCheck
-                for ((lead, contactName, normalized) in leadsToSave) {
-                    val res = ContactsHelper.saveContact(context, contactName, normalized, skipDuplicateCheck = true)
-                    if (res.isSuccess && res.getOrNull() == true) {
-                        leadsToUpdate.add(
-                            lead.copy(
-                                isSaved = true,
-                                status = "SAVED",
-                                contactName = contactName,
-                                displayName = contactName,
-                                updatedAt = now
-                            )
-                        )
-                        historyRecords.add(
-                            HistoryEntity(
-                                phoneNumber = lead.normalizedNumber,
-                                contactName = contactName,
-                                source = lead.source,
-                                status = "Saved",
-                                details = "Bulk saved to Contacts"
-                            )
-                        )
-                        savedCount++
-                    } else {
-                        val err = res.exceptionOrNull()?.message ?: "Bulk save failed"
-                        historyRecords.add(
-                            HistoryEntity(
-                                phoneNumber = lead.normalizedNumber,
-                                contactName = contactName,
-                                source = lead.source,
-                                status = "Failed",
-                                details = err
-                            )
-                        )
-                    }
-                    currentProgress++
-                    onProgress?.invoke(currentProgress, total)
-                }
+                historyRecords.add(HistoryEntity(
+                    phoneNumber = normalized,
+                    contactName = contactName,
+                    source = lead.source,
+                    status = if (confirmed) "Saved" else "Failed",
+                    details = if (confirmed) "Bulk saved to Contacts" else "Contact write not confirmed"
+                ))
+                currentProgress++
+                onProgress?.invoke(currentProgress, total)
             }
         }
 

@@ -38,6 +38,16 @@ class NativeCustomerTest {
         assertTrue(evaluate(number, group = true).none { it is CaptureEvaluation.Confirmed })
     }
 
+    @Test fun partialBatchDoesNotMarkTheWrongCustomers() {
+        val rows = (1..51).map { "sample" to "fixture-$it" }
+        var calls = 0
+        val saved = ContactsHelper.confirmedContactNumbers(rows + rows.last()) {
+            if (++calls == 1) throw java.io.IOException("unknown outcome")
+        }
+        assertEquals(2, calls)
+        assertEquals(setOf("fixture-51"), saved)
+    }
+
     @Test fun csvMinimizesData() {
         val writer = java.io.StringWriter()
         CsvExportHelper.writeCustomers(writer, listOf(lead.copy(displayName = "=1+2", notes = "private-note", tags = "private-tag")))

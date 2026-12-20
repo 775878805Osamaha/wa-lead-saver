@@ -167,8 +167,8 @@ object ContactsHelper {
         phoneNumber: String,
         skipDuplicateCheck: Boolean = false
     ): Result<Boolean> {
-        if (!hasWritePermission(context)) {
-            return Result.failure(SecurityException("WRITE_CONTACTS permission not granted"))
+        if (!hasContactsPermissions(context)) {
+            return Result.failure(SecurityException("Contacts read/write permissions required"))
         }
         val trimmedName = contactName.trim()
         if (trimmedName.isBlank()) {
@@ -218,17 +218,20 @@ object ContactsHelper {
     fun saveContactsBatch(
         context: Context,
         contacts: List<Pair<String, String>> // List of (contactName, normalizedNumber)
-    ): Result<Int> {
-        if (!hasWritePermission(context)) {
-            return Result.failure(SecurityException("WRITE_CONTACTS permission not granted"))
+    ): Result<Int> = saveContactNumbers(context, contacts).map { it.size }
+
+    internal fun saveContactNumbers(
+        context: Context,
+        contacts: List<Pair<String, String>>
+    ): Result<Set<String>> {
+        if (!hasContactsPermissions(context)) {
+            return Result.failure(SecurityException("Contacts read/write permissions required"))
         }
         if (contacts.isEmpty()) {
-            return Result.success(0)
+            return Result.success(emptySet())
         }
 
-        var savedCount = 0
-        val chunkSize = 50
-        for (chunk in contacts.chunked(chunkSize)) {
+        return Result.success(confirmedContactNumbers(contacts) { chunk ->
             val ops = ArrayList<ContentProviderOperation>()
             for ((contactName, normalized) in chunk) {
                 val trimmedName = contactName.trim()
@@ -259,21 +262,29 @@ object ContactsHelper {
                 )
             }
 
-            if (ops.isNotEmpty()) {
-                try {
-                    context.contentResolver.applyBatch(ContactsContract.AUTHORITY, ops)
-                    savedCount += chunk.size
-                } catch (e: Exception) {
-                    for ((cName, cNum) in chunk) {
-                        val singleRes = saveContact(context, cName, cNum, skipDuplicateCheck = true)
-                        if (singleRes.isSuccess && singleRes.getOrNull() == true) {
-                            savedCount++
-                        }
-                    }
-                }
+            context.contentResolver.applyBatch(ContactsContract.AUTHORITY, ops)
+        })
+    }
+
+    internal fun confirmedContactNumbers(
+        contacts: List<Pair<String, String>>,
+        apply: (List<Pair<String, String>>) -> Unit
+    ): Set<String> {
+        val saved = linkedSetOf<String>()
+        val valid = contacts.filter { it.first.isNotBlank() && it.second.isNotBlank() }.distinctBy { it.second }
+        for (chunk in valid.chunked(50)) {
+            try {
+                apply(chunk)
+                chunk.mapTo(saved) { it.second }
+            } catch (e: java.util.concurrent.CancellationException) {
+                throw e
+            } catch (_: SecurityException) {
+                break
+            } catch (_: Exception) {
+                // Unknown provider outcome: do not retry or report these rows as saved.
+                continue
             }
         }
-
-        return Result.success(savedCount)
+        return saved
     }
 }
