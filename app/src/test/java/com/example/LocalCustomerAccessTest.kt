@@ -80,6 +80,25 @@ class LocalCustomerAccessTest {
     }
 
     @Test
+    fun autoSaveRequiresContactPermissionAndAConfirmedNumber() = runTest {
+        settings.setAutoSaveLeads(true)
+        shadowOf(app).denyPermissions(READ_CONTACTS, WRITE_CONTACTS)
+        val denied = "+12025550152"
+        assertEquals(ProcessResult.Queued(denied), local.processIncomingPhoneCandidate(denied, "WhatsApp"))
+        shadowOf(app).grantPermissions(READ_CONTACTS, WRITE_CONTACTS)
+        val review = "+12025550153"
+        val candidate = local.processIncomingPhoneCandidateWithDecision(
+            review, "WhatsApp", com.example.data.model.CaptureDecision.NEEDS_REVIEW
+        )
+        assertEquals(ProcessResult.Queued(review), candidate)
+        val confirmed = "+12025550154"
+        assertEquals(ProcessResult.AutoSaved(confirmed), local.processIncomingPhoneCandidate(confirmed, "WhatsApp"))
+        assertTrue(db.leadDao().findLeadByNormalizedNumber(confirmed)!!.isSaved)
+        assertFalse(db.leadDao().findLeadByNormalizedNumber(review)!!.isSaved)
+        assertFalse(db.leadDao().findLeadByNormalizedNumber(denied)!!.isSaved)
+    }
+
+    @Test
     fun localUseDoesNotAuthorizeAccountOperations() = runTest {
         val lead = local.createLead("+12025550149").getOrThrow()
         val account = LeadRepository(app, db, settings)
