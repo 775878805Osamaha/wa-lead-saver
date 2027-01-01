@@ -1,0 +1,111 @@
+name: Customers 1.1 local APK
+on:
+  push:
+    branches: ['build/customers-local-1.1']
+    paths:
+      - '.github/workflows/customers-local-apk.yml'
+      - 'app/**'
+permissions:
+  contents: read
+concurrency:
+  group: customers-local-apk-1-1
+  cancel-in-progress: true
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools platforms;android-36 build-tools;36.0.0'
+      - name: Build signed standalone APK and run unit tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          chmod +x gradlew
+          export RELEASE_STORE_FILE="$RUNNER_TEMP/local-test.p12"
+          export RELEASE_KEY_ALIAS=customers
+          export RELEASE_STORE_PASSWORD="$(openssl rand -hex 32)"
+          echo "::add-mask::$RELEASE_STORE_PASSWORD"
+          export RELEASE_KEY_PASSWORD="$RELEASE_STORE_PASSWORD"
+          trap 'rm -f "$RELEASE_STORE_FILE"' EXIT
+          keytool -genkeypair -keystore "$RELEASE_STORE_FILE" -storetype PKCS12 -alias "$RELEASE_KEY_ALIAS" \
+            -storepass:env RELEASE_STORE_PASSWORD -keypass:env RELEASE_KEY_PASSWORD \
+            -keyalg RSA -keysize 3072 -validity 10000 -dname 'CN=WA Customers Local Test'
+          for attempt in 1 2 3; do
+            if ./gradlew --no-daemon -PwaLocalApk=true :app:testDebugUnitTest :app:assembleRelease :app:assembleReleaseAndroidTest 2>&1 | tee "$RUNNER_TEMP/build.log"; then
+              break
+            fi
+            if [ "$attempt" = 3 ] || ! grep -Eq 'could not resolve plugin artifact|Could not (GET|HEAD|download)|Read timed out|Too Many Requests' "$RUNNER_TEMP/build.log"; then
+              exit 1
+            fi
+            sleep $((attempt * 12))
+          done
+          python3 - <<'PY'
+          import glob, xml.etree.ElementTree as ET
+          suites = [ET.parse(f).getroot() for f in glob.glob("app/build/test-results/testDebugUnitTest/*.xml")]
+          assert {"com.example.LocalCustomerAccessTest", "com.example.LocalLaunchTest"} <= {s.get("name") for s in suites}
+          for k in ("tests","errors","failures","skipped"):
+              n = sum(int(s.get(k, 0)) for s in suites)
+              print(k,n)
+              if k != "tests": assert n == 0
+          PY
+      - name: Verify package identity, signing, ABI and checksum
+        shell: bash
+        run: |
+          set -euo pipefail
+          tools="$ANDROID_HOME/build-tools/36.0.0"
+          cp app/build/outputs/apk/release/app-release.apk WA-Customers-1.1.apk
+          cp app/build/outputs/apk/androidTest/release/*.apk local-test.apk
+          "$tools/apksigner" verify --verbose --print-certs WA-Customers-1.1.apk
+          "$tools/apksigner" verify --print-certs local-test.apk
+          "$tools/aapt" dump badging WA-Customers-1.1.apk > badging.txt
+          grep -E '^(package:|application-label:|sdkVersion:|targetSdkVersion:|launchable-activity:|native-code:)' badging.txt
+          grep -q "package: name='com.example.waleadsaver.local' versionCode='2' versionName='1.1'" badging.txt
+          grep -q "launchable-activity: name='com.example.NativeLauncher'" badging.txt
+          grep -q 'arm64-v8a' badging.txt
+          if grep -q '^application-debuggable' badging.txt; then exit 1; fi
+          sha256sum WA-Customers-1.1.apk | tee SHA256SUMS.txt
+      - name: Prepare Android 13 check
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          cat > check-android.sh <<'SH'
+          set -euo pipefail
+          package=com.example.waleadsaver.local
+          sha256sum -c SHA256SUMS.txt
+          adb install WA-Customers-1.1.apk
+          adb install -t local-test.apk
+          adb shell am instrument -w -e class com.example.LocalAppTest "$package.test/androidx.test.runner.AndroidJUnitRunner" | tee device.txt
+          grep -Fq 'OK (1 test)' device.txt
+          adb shell am force-stop "$package"
+          adb shell am start -W -n "$package/com.example.NativeLauncher" | tee launch.txt
+          grep -q 'Status: ok' launch.txt
+          sleep 4
+          adb shell pidof "$package"
+          SH
+      - name: Install APK, add a customer without login, reopen launcher
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 33
+          arch: x86_64
+          disable-animations: true
+          script: bash check-android.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: WA-Customers-1.1
+          path: |
+            WA-Customers-1.1.apk
+            SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 3
+          compression-level: 0

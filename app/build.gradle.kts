@@ -9,17 +9,24 @@ plugins {
 
 val waInstallableTest = providers.gradleProperty("waInstallableTest").orNull == "true"
 
+val waLocalApk = providers.gradleProperty("waLocalApk").orNull == "true"
+
 android {
+    if (waLocalApk) testBuildType = "release"
     namespace = "com.example"
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "com.example.waleadsaver"
+        applicationId = if (waLocalApk) "com.example.waleadsaver.local" else "com.example.waleadsaver"
         minSdk = 24
         targetSdk = 36
-        versionCode = 1
-        versionName = "1.0"
-        manifestPlaceholders["waQaAppLabel"] = if (waInstallableTest) "WA Customers QA" else "@string/app_name"
+        versionCode = if (waLocalApk) 2 else 1
+        versionName = if (waLocalApk) "1.1" else "1.0"
+        manifestPlaceholders["waQaAppLabel"] = when {
+            waLocalApk -> "أرقام الزبائن"
+            waInstallableTest -> "WA Customers QA"
+            else -> "@string/app_name"
+        }
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         val envFile = rootProject.file(".env")

@@ -68,7 +68,7 @@ import com.example.ui.screens.usesFlutterRecoveryAppearance
 
 // Until actual OCR is implemented, the QA package must never return sample contacts as real results.
 internal fun allowsLegacySimulatedPhotoScan(applicationId: String): Boolean =
-    !usesFlutterRecoveryAppearance(applicationId)
+    applicationId != "com.example.waleadsaver.local" && !usesFlutterRecoveryAppearance(applicationId)
 
 @Composable
 fun PhotoScanDialog(
@@ -123,13 +123,13 @@ fun PhotoScanDialog(
                 Spacer(modifier = Modifier.width(12.dp))
                 Column {
                     Text(
-                        text = if (qaNativePalette.light) "إدخال الأرقام" else "Snap & Save",
+                        text = if (!allowLegacySimulation) "إدخال الأرقام" else "Snap & Save",
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Bold,
                         color = qaNativePalette.ink
                     )
                     Text(
-                        text = if (qaNativePalette.light) "قراءة النص المدخل يدويًا" else "Extract contacts from camera or photo",
+                        text = if (!allowLegacySimulation) "قراءة النص المدخل يدويًا" else "Extract contacts from camera or photo",
                         fontSize = 12.sp,
                         color = qaNativePalette.secondary
                     )
