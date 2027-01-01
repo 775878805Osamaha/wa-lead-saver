@@ -1,6 +1,8 @@
 package com.example.data.repository
 
 import android.content.Context
+import com.example.data.auth.LicenseManager
+import com.example.data.auth.LicenseStatus
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import com.example.util.CustomerNumbers
@@ -51,14 +53,25 @@ sealed class SaveLeadResult {
 // listener) share this lock across the lookup and the external Contacts write.
 internal val customerWrites = Mutex()
 
-class LeadRepository(
+class LeadRepository private constructor(
     private val context: Context,
     private val database: AppDatabase,
-    private val settingsDataStore: SettingsDataStore
+    private val settingsDataStore: SettingsDataStore,
+    private val localOnly: Boolean
 ) {
+    constructor(context: Context, database: AppDatabase, settingsDataStore: SettingsDataStore) :
+        this(context, database, settingsDataStore, localOnly = false)
+
+    companion object {
+        // The native desk and notification service share device storage. This
+        // does not create a session or grant access to account-backed services.
+        internal fun forLocalDevice(context: Context, database: AppDatabase, settings: SettingsDataStore) =
+            LeadRepository(context, database, settings, localOnly = true)
+    }
+
     private val leadDao: LeadDao = database.leadDao()
     private val historyDao: HistoryDao = database.historyDao()
-    val licenseManager = com.example.data.auth.LicenseManager(context)
+    val licenseManager by lazy { LicenseManager(context) }
 
     val queuedLeads: Flow<List<LeadEntity>> = leadDao.getQueuedLeads()
     val allLeads: Flow<List<LeadEntity>> = leadDao.getAllLeads()
@@ -125,13 +138,14 @@ class LeadRepository(
         )
     }
 
-    suspend fun checkLicense(): com.example.data.auth.LicenseStatus {
+    suspend fun checkLicense(): LicenseStatus {
         return licenseManager.checkLicense()
     }
 
-    fun isAccountStopped(): Boolean {
-        return !licenseManager.isSaveAllowedSync()
-    }
+    fun isAccountStopped(): Boolean = !localOnly && !licenseManager.isSaveAllowedSync()
+
+    private suspend fun blockingLicense(): LicenseStatus? =
+        if (localOnly) null else checkLicense().takeUnless { it.isSaveAllowed }
 
     suspend fun processCaptureEvaluation(evaluation: CaptureEvaluation): ProcessResult {
         return when (evaluation) {
@@ -197,24 +211,15 @@ class LeadRepository(
         val normalized = PhoneNumberHelper.normalize(rawCandidate, currentSettings.countryCode)
         val contactName = ContactNamingHelper.generateContactName(normalized)
 
-        val license = licenseManager.checkLicense()
-        if (!license.isSaveAllowed) {
-            val errMsg = when (license) {
-                is com.example.data.auth.LicenseStatus.PendingActivation -> license.message
-                is com.example.data.auth.LicenseStatus.Stopped -> license.message
-                is com.example.data.auth.LicenseStatus.Expired -> license.message
-                is com.example.data.auth.LicenseStatus.DeviceLimitExceeded -> license.message
-                is com.example.data.auth.LicenseStatus.NotAuthenticated -> license.message
-                else -> "عملية الحفظ غير مصرح بها."
-            }
+        blockingLicense()?.let { license ->
             recordHistory(
                 phoneNumber = normalized.ifBlank { rawCandidate },
                 contactName = contactName,
                 source = source,
                 status = license.displayStatusText,
-                details = errMsg
+                details = license.message
             )
-            return ProcessResult.LicenseBlocked(normalized.ifBlank { rawCandidate }, errMsg)
+            return ProcessResult.LicenseBlocked(normalized.ifBlank { rawCandidate }, license.message)
         }
 
         if (!PhoneNumberHelper.isValidPhoneNumber(normalized)) {
@@ -403,17 +408,8 @@ class LeadRepository(
     }
 
     private suspend fun saveLeadLocked(lead: LeadEntity): SaveLeadResult = withContext(Dispatchers.IO) {
-        val license = licenseManager.checkLicense()
-        if (!license.isSaveAllowed) {
-            val errMsg = when (license) {
-                is com.example.data.auth.LicenseStatus.PendingActivation -> license.message
-                is com.example.data.auth.LicenseStatus.Stopped -> license.message
-                is com.example.data.auth.LicenseStatus.Expired -> license.message
-                is com.example.data.auth.LicenseStatus.DeviceLimitExceeded -> license.message
-                is com.example.data.auth.LicenseStatus.NotAuthenticated -> license.message
-                else -> "عملية الحفظ غير مصرح بها."
-            }
-            return@withContext SaveLeadResult.LicenseBlocked(errMsg)
+        blockingLicense()?.let { license ->
+            return@withContext SaveLeadResult.LicenseBlocked(license.message)
         }
 
         if (!ContactsHelper.hasContactsPermissions(context)) {
@@ -464,17 +460,8 @@ class LeadRepository(
     }
 
     private suspend fun saveAllQueuedLocked(onProgress: ((current: Int, total: Int) -> Unit)? = null): BatchSaveResult = withContext(Dispatchers.IO) {
-        val license = licenseManager.checkLicense()
-        if (!license.isSaveAllowed) {
-            val errMsg = when (license) {
-                is com.example.data.auth.LicenseStatus.PendingActivation -> license.message
-                is com.example.data.auth.LicenseStatus.Stopped -> license.message
-                is com.example.data.auth.LicenseStatus.Expired -> license.message
-                is com.example.data.auth.LicenseStatus.DeviceLimitExceeded -> license.message
-                is com.example.data.auth.LicenseStatus.NotAuthenticated -> license.message
-                else -> "عملية الحفظ غير مصرح بها."
-            }
-            return@withContext BatchSaveResult(0, 0, false, isStopped = true, blockedMessage = errMsg)
+        blockingLicense()?.let { license ->
+            return@withContext BatchSaveResult(0, 0, false, isStopped = true, blockedMessage = license.message)
         }
 
         if (!ContactsHelper.hasContactsPermissions(context)) {
@@ -657,17 +644,8 @@ class LeadRepository(
         notes: String = "",
         tags: String = ""
     ): Result<LeadEntity> {
-        val license = licenseManager.checkLicense()
-        if (!license.isSaveAllowed) {
-            val errMsg = when (license) {
-                is com.example.data.auth.LicenseStatus.PendingActivation -> license.message
-                is com.example.data.auth.LicenseStatus.Stopped -> license.message
-                is com.example.data.auth.LicenseStatus.Expired -> license.message
-                is com.example.data.auth.LicenseStatus.DeviceLimitExceeded -> license.message
-                is com.example.data.auth.LicenseStatus.NotAuthenticated -> license.message
-                else -> "عملية الحفظ غير مصرح بها."
-            }
-            return Result.failure(IllegalStateException(errMsg))
+        blockingLicense()?.let { license ->
+            return Result.failure(IllegalStateException(license.message))
         }
 
         val currentSettings = settings.first()

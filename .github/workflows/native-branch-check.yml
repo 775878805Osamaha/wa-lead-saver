@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - feature/flutter-ui-and-history-performance-20261122
+      - feature/native-customers-no-login
     paths:
       - 'app/src/**'
       - 'app/build.gradle.kts'
@@ -52,16 +53,32 @@ jobs:
         run: |
           set -euo pipefail
           chmod +x gradlew
-          # Retry once only when Maven Central throttles dependency downloads.
+          # Retry once only when a dependency download fails.
           # A compilation error or failed assertion MUST remain a failure.
-          if ./gradlew --no-daemon testDebugUnitTest --stacktrace 2>&1 | tee native-test.log; then
+          if ./gradlew --no-daemon :app:testDebugUnitTest :app:compileDebugAndroidTestKotlin --stacktrace 2>&1 | tee native-test.log; then
             exit 0
           fi
-          if grep -Eq 'Received status code 429|Too Many Requests' native-test.log; then
-            echo "Maven returned 429; performing one bounded retry."
+          if grep -Eq 'Received status code 429|Too Many Requests|could not resolve plugin artifact|Could not (GET|HEAD|download)|Read timed out' native-test.log; then
+            echo "Dependency download failed; performing one bounded retry."
             sleep 15
-            ./gradlew --no-daemon testDebugUnitTest --stacktrace
+            ./gradlew --no-daemon :app:testDebugUnitTest :app:compileDebugAndroidTestKotlin --stacktrace
           else
-            echo "Native tests failed for a non-throttling reason."
+            echo "Native tests failed for a non-download reason."
             exit 1
           fi
+      - name: Check local access and launcher test results
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import glob, xml.etree.ElementTree as ET
+          suites = [ET.parse(path).getroot() for path in glob.glob("app/build/test-results/testDebugUnitTest/*.xml")]
+          for suite in suites:
+              if suite.get("name") in ("com.example.LocalCustomerAccessTest", "com.example.LocalLaunchTest"):
+                  for test in suite.findall("testcase"):
+                      print(test.get("name"), [result.tag for result in test] or "passed")
+              for failure in suite.iter("failure"):
+                  print((failure.text or "")[:1800])
+          for label in ("tests", "failures", "errors", "skipped"):
+              print(label, sum(int(s.get(label, "0")) for s in suites))
+          assert {"com.example.LocalCustomerAccessTest", "com.example.LocalLaunchTest"} <= {s.get("name") for s in suites}
+          PY

@@ -113,6 +113,9 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
+    testOptions {
+        unitTests.isIncludeAndroidResources = true
+    }
     buildFeatures {
         compose = true
         buildConfig = true
@@ -164,6 +167,8 @@ dependencies {
     androidTestImplementation("androidx.test.ext:junit:1.2.1")
     // Testing
     testImplementation(libs.junit)
+    testImplementation(platform(libs.androidx.compose.bom))
+    testImplementation("androidx.compose.ui:ui-test-junit4")
     testImplementation(libs.robolectric)
     testImplementation(libs.androidx.core)
     testImplementation(libs.kotlinx.coroutines.test)

@@ -7,6 +7,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.background
@@ -15,36 +16,22 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Dashboard
 import androidx.compose.material.icons.filled.History
-import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.People
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Badge
-import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -54,13 +41,12 @@ import androidx.compose.material3.TextButton
 import androidx.compose.ui.res.stringResource
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -70,16 +56,11 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
-import com.example.ui.theme.ColorAlertAmber
-import com.example.ui.theme.ColorAlertAmberTranslucent
 import com.example.ui.theme.ColorBrandGreen
 import com.example.ui.theme.ColorBrandGreenTranslucent
 import com.example.ui.theme.ColorCardBackground
 import com.example.ui.theme.ColorCardBorder
-import com.example.ui.theme.ColorDangerRed
-import com.example.ui.theme.ColorDangerRedTranslucent
 import com.example.ui.theme.ColorScreenBackground
-import com.example.ui.theme.ColorTextPrimary
 import com.example.ui.theme.ColorTextSecondary
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -89,208 +70,65 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
-import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
-import com.example.data.auth.AuthState
-import com.example.data.auth.LicenseStatus
 import com.example.data.database.entity.LeadEntity
 import com.example.data.datastore.AppSettings
 import com.example.data.model.AuditFilter
 import com.example.data.model.DateFilter
-import com.example.data.model.LeadSource
-import com.example.data.model.LeadStatus
 import com.example.data.model.SortOrder
 import com.example.ui.components.AppTopBar
 import com.example.ui.dialogs.EditNameDialog
 import com.example.ui.dialogs.PhotoScanDialog
 import com.example.ui.dialogs.SamsungGuideDialog
 import com.example.ui.dialogs.SaveExistingContactsDialog
-import com.example.ui.screens.AdminDashboardScreen
 import com.example.ui.screens.DashboardScreen
 import com.example.ui.screens.HistoryScreen
 import com.example.ui.screens.LeadDetailsScreen
 import com.example.ui.screens.LeadsScreen
-import com.example.ui.screens.LoginScreen
 import com.example.ui.screens.QueueScreen
-import com.example.ui.screens.ResetPasswordScreen
 import com.example.ui.screens.SettingsScreen
-import com.example.ui.theme.TextMuted
 import com.example.ui.theme.WALeadSaverTheme
 import com.example.ui.theme.WhatsAppTeal
 import com.example.util.CsvExportHelper
-import com.example.util.DeepLinkHelper
 import com.example.util.PermissionHelper
 import com.example.util.WhatsAppHelper
-import com.example.viewmodel.AuthViewModel
 import com.example.viewmodel.MainViewModel
 import kotlinx.coroutines.launch
 
-// The native activity is a temporary authentication handoff, never the
-// dashboard, when entered from the Flutter login gate.
-internal enum class FlutterLoginRoute { NATIVE, RECOVERY, CHECKING, LOGIN, RETURN_TO_FLUTTER }
-
-internal fun resolveFlutterLoginRoute(
-    fromFlutter: Boolean,
-    auth: AuthState,
-    hasRecovery: Boolean
-): FlutterLoginRoute = when {
-    hasRecovery -> FlutterLoginRoute.RECOVERY
-    !fromFlutter -> FlutterLoginRoute.NATIVE
-    auth is AuthState.Initializing -> FlutterLoginRoute.CHECKING
-    auth is AuthState.AuthenticatedUser || auth is AuthState.AuthenticatedAdmin ->
-        FlutterLoginRoute.RETURN_TO_FLUTTER
-    else -> FlutterLoginRoute.LOGIN
-}
-
 class MainActivity : ComponentActivity() {
-    private lateinit var mainViewModel: MainViewModel
-    private var pendingIntentUri by mutableStateOf<android.net.Uri?>(null)
+    private val mainViewModel: MainViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        pendingIntentUri = intent?.data
         window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
         enableEdgeToEdge()
         setContent {
             WALeadSaverTheme {
-                val viewModel: MainViewModel = viewModel()
-                val authViewModel: AuthViewModel = viewModel()
-                mainViewModel = viewModel
-
-                // Process initial or updated deep link intent
-                LaunchedEffect(pendingIntentUri) {
-                    val uri = pendingIntentUri
-                    if (uri != null) {
-                        val session = DeepLinkHelper.parseRecoverySession(uri)
-                        if (session != null && session.isValid) {
-                            authViewModel.setRecoverySession(session)
-                        }
-                    }
-                }
-
-                var stopped by remember { mutableStateOf(false) }
-                val lifecycleOwner = LocalLifecycleOwner.current
-                DisposableEffect(lifecycleOwner) {
-                    val observer = LifecycleEventObserver { _, event ->
-                        if (event == Lifecycle.Event.ON_STOP) stopped = true
-                        if (event == Lifecycle.Event.ON_RESUME) {
-                            if (stopped) {
-                                stopped = false
-                                val state = authViewModel.authState.value
-                                if (state is AuthState.AuthenticatedUser || state is AuthState.AuthenticatedAdmin) {
-                                    authViewModel.checkSession()
-                                }
-                            }
-                            viewModel.refreshStatuses()
-                        }
-                    }
-                    lifecycleOwner.lifecycle.addObserver(observer)
-                    onDispose {
-                        lifecycleOwner.lifecycle.removeObserver(observer)
-                    }
-                }
-
-                val authState by authViewModel.authState.collectAsStateWithLifecycle()
-                val activeRecoverySession by authViewModel.activeRecoverySession.collectAsStateWithLifecycle()
-                var showAdminDashboard by remember { mutableStateOf(false) }
-                val license by viewModel.licenseStatus.collectAsStateWithLifecycle()
-                LaunchedEffect(authState) {
-                    if (authState is AuthState.AuthenticatedUser || authState is AuthState.AuthenticatedAdmin) {
-                        viewModel.refreshStatuses()
-                    }
-                }
-                if (activeRecoverySession != null) {
-                    ResetPasswordScreen(
-                        authViewModel = authViewModel,
-                        recoverySession = activeRecoverySession,
-                        onResetComplete = {
-                            authViewModel.clearRecoverySession()
-                            pendingIntentUri = null
-                        },
-                        onCancel = {
-                            authViewModel.clearRecoverySession()
-                            pendingIntentUri = null
-                        }
-                    )
-                } else if (stopped || authState is AuthState.Initializing) {
-                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator()
-                    }
-                } else if (authState !is AuthState.AuthenticatedUser && authState !is AuthState.AuthenticatedAdmin) {
-                    LoginScreen(authViewModel = authViewModel,
-                        reasonMessage = "سجّل الدخول للوصول إلى العملاء",
-                        onDismiss = { finish() })
-                } else if (license !is LicenseStatus.Active && license !is LicenseStatus.PendingActivation) {
-                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(license.displayStatusText)
-                            androidx.compose.material3.TextButton(onClick = { authViewModel.checkSession() }) {
-                                Text("إعادة التحقق")
-                            }
-                            androidx.compose.material3.TextButton(onClick = { authViewModel.logout() }) {
-                                Text("تسجيل الخروج")
-                            }
-                        }
-                    }
-                } else if (authState is AuthState.AuthenticatedAdmin && showAdminDashboard) {
-                    AdminDashboardScreen(
-                        authViewModel = authViewModel,
-                        onLogout = {
-                            showAdminDashboard = false
-                            authViewModel.logout()
-                        }
-                    )
-                } else {
-                    MainScreen(
-                        viewModel = viewModel,
-                        authViewModel = authViewModel,
-                        onOpenAdminDashboard = { showAdminDashboard = true }
-                    )
-                }
+                MainScreen(viewModel = mainViewModel)
             }
         }
     }
 
-    override fun onNewIntent(intent: android.content.Intent) {
-        super.onNewIntent(intent)
-        setIntent(intent)
-        pendingIntentUri = intent.data
+    override fun onResume() {
+        super.onResume()
+        // Android permissions may have changed while the user was in Settings.
+        mainViewModel.refreshStatuses()
     }
 }
 
 @Composable
-fun MainScreen(
-    viewModel: MainViewModel,
-    authViewModel: AuthViewModel? = null,
-    onOpenAdminDashboard: () -> Unit = {},
-    requestedNativeTool: String? = null,
-    onNativeToolHandled: () -> Unit = {},
-    requestedNativeSettings: Boolean = false,
-    onNativeSettingsHandled: () -> Unit = {}
-) {
+fun MainScreen(viewModel: MainViewModel) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
 
     var currentTab by remember { mutableStateOf(AppTab.DASHBOARD) }
-    LaunchedEffect(requestedNativeSettings) {
-        if (requestedNativeSettings) {
-            currentTab = AppTab.SETTINGS
-            onNativeSettingsHandled()
-        }
-    }
     var showQueueScreen by remember { mutableStateOf(false) }
     var showPhotoScanDialog by remember { mutableStateOf(false) }
     var showSaveExistingDialog by remember { mutableStateOf(false) }
     var showSamsungGuideDialog by remember { mutableStateOf(false) }
     var leadToEdit by remember { mutableStateOf<LeadEntity?>(null) }
 
-    // Dialog state for login requirement and notification explanation
-    var showLoginDialog by remember { mutableStateOf(false) }
-    var loginDialogReason by remember { mutableStateOf<String?>(null) }
     var showNotificationPermissionDialog by remember { mutableStateOf(false) }
 
     val queuedLeads by viewModel.queuedLeads.collectAsStateWithLifecycle(emptyList())
@@ -323,38 +161,9 @@ fun MainScreen(
     val isRefreshing by viewModel.isRefreshing.collectAsStateWithLifecycle(false)
     val isSavingLeads by viewModel.isSavingLeads.collectAsStateWithLifecycle(false)
     val saveProgress by viewModel.saveProgress.collectAsStateWithLifecycle(null)
-    val licenseStatus by viewModel.licenseStatus.collectAsStateWithLifecycle(LicenseStatus.Active)
-    val authState by authViewModel?.authState?.collectAsStateWithLifecycle() ?: remember { mutableStateOf(AuthState.Unauthenticated) }
-
-    val isAuthenticated = authState is AuthState.AuthenticatedUser || authState is AuthState.AuthenticatedAdmin
-
-    // Flutter uses these existing native CameraX / contacts workflows.
-    // Defer opening until the original app's authentication is restored.
-    LaunchedEffect(requestedNativeTool, isAuthenticated) {
-        if (requestedNativeTool != null && isAuthenticated) {
-            when (requestedNativeTool) {
-                "camera" -> showPhotoScanDialog = true
-                "scan" -> showSaveExistingDialog = true
-            }
-            onNativeToolHandled()
-        }
-    }
 
     LaunchedEffect(currentTab) {
         if (currentTab == AppTab.HISTORY) viewModel.loadHistoryPage(reset = true)
-    }
-
-    // Automatic seamless transition to Main Screen upon successful authentication without pressing Back
-    LaunchedEffect(isAuthenticated) {
-        if (isAuthenticated && showLoginDialog) {
-            showLoginDialog = false
-            loginDialogReason = null
-        }
-    }
-
-    androidx.activity.compose.BackHandler(enabled = showLoginDialog) {
-        showLoginDialog = false
-        loginDialogReason = null
     }
 
     androidx.activity.compose.BackHandler(enabled = showQueueScreen) {
@@ -409,32 +218,6 @@ fun MainScreen(
         }
     }
 
-    // Helper function to guard protected actions with login / license check
-    val requireAuthOrLicense: (() -> Unit) -> Unit = { action ->
-        if (!isAuthenticated) {
-            loginDialogReason = context.getString(R.string.auth_login_reason_saving)
-            showLoginDialog = true
-        } else if (!licenseStatus.isSaveAllowed) {
-            scope.launch {
-                snackbarHostState.showSnackbar(licenseStatus.message)
-            }
-        } else {
-            action()
-        }
-    }
-
-    if (showLoginDialog && authViewModel != null) {
-        LoginScreen(
-            authViewModel = authViewModel,
-            reasonMessage = loginDialogReason,
-            onDismiss = {
-                showLoginDialog = false
-                loginDialogReason = null
-            }
-        )
-        return
-    }
-
     Scaffold(
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
@@ -452,15 +235,6 @@ fun MainScreen(
                 onWhatsAppClick = { WhatsAppHelper.openWhatsApp(context) },
                 onSettingsClick = { currentTab = AppTab.SETTINGS },
                 onSearchClick = { currentTab = AppTab.LEADS },
-                onLoginClick = if (!isAuthenticated) {
-                    {
-                        loginDialogReason = context.getString(R.string.auth_login_reason_general)
-                        showLoginDialog = true
-                    }
-                } else null,
-                onLogoutClick = if (isAuthenticated) {
-                    { authViewModel?.logout() }
-                } else null
             )
         },
         bottomBar = {
@@ -567,50 +341,10 @@ fun MainScreen(
                 .padding(innerPadding)
                 .background(ColorScreenBackground)
         ) {
-            if (!licenseStatus.isSaveAllowed && licenseStatus !is LicenseStatus.NotAuthenticated) {
-                val (bgColor, textColor, borderColor) = when (licenseStatus) {
-                    is LicenseStatus.PendingActivation, is LicenseStatus.DeviceLimitExceeded ->
-                        Triple(ColorAlertAmberTranslucent, ColorAlertAmber, ColorAlertAmber)
-                    else ->
-                        Triple(ColorDangerRedTranslucent, ColorDangerRed, ColorDangerRed)
-                }
-                Surface(
-                    color = bgColor,
-                    border = BorderStroke(1.dp, borderColor),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("license_status_banner")
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            imageVector = if (licenseStatus is LicenseStatus.PendingActivation) Icons.Default.Warning else Icons.Default.Lock,
-                            contentDescription = null,
-                            tint = textColor,
-                            modifier = Modifier.size(20.dp)
-                        )
-                        Spacer(modifier = Modifier.width(10.dp))
-                        Text(
-                            text = licenseStatus.message,
-                            color = textColor,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-                }
-            }
-
             if (showQueueScreen) {
                 QueueScreen(
                     queuedLeads = queuedLeads,
-                    onSaveLead = { lead ->
-                        requireAuthOrLicense {
-                            viewModel.saveLead(lead)
-                        }
-                    },
+                    onSaveLead = viewModel::saveLead,
                     onRemoveLead = { lead ->
                         viewModel.dismissQueuedLead(lead.id)
                     },
@@ -620,11 +354,7 @@ fun MainScreen(
                     onEditLeadName = { lead ->
                         leadToEdit = lead
                     },
-                    onSaveAll = {
-                        requireAuthOrLicense {
-                            viewModel.saveAllQueued()
-                        }
-                    },
+                    onSaveAll = viewModel::saveAllQueued,
                     onClearAll = {
                         viewModel.clearQueue()
                     },
@@ -735,8 +465,6 @@ fun MainScreen(
 
                     AppTab.SETTINGS -> SettingsScreen(
                         settings = settings,
-                        authState = authState,
-                        licenseStatus = licenseStatus,
                         onAutoSaveChange = { enabled ->
                             if (enabled && !isListenerActive) {
                                 showNotificationPermissionDialog = true
@@ -761,12 +489,6 @@ fun MainScreen(
                             permissionLauncher.launch(permissionsToRequest.toTypedArray())
                         },
                         onOpenSamsungGuide = { showSamsungGuideDialog = true },
-                        onOpenLogin = {
-                            loginDialogReason = context.getString(R.string.auth_login_reason_general)
-                            showLoginDialog = true
-                        },
-                        onOpenAdmin = onOpenAdminDashboard,
-                        onLogout = { authViewModel?.logout() },
                         isNotificationListenerActiveState = isListenerActive,
                         hasContactsPermissionState = hasContactsPermission,
                         isBatteryOptimizationIgnoredState = isBatteryIgnored

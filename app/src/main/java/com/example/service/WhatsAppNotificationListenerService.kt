@@ -25,8 +25,7 @@ class WhatsAppNotificationListenerService : NotificationListenerService() {
         val appCtx = applicationContext
         val database = AppDatabase.getDatabase(appCtx)
         settingsDataStore = SettingsDataStore(appCtx)
-        repository = LeadRepository(appCtx, database, settingsDataStore)
-
+        repository = LeadRepository.forLocalDevice(appCtx, database, settingsDataStore)
     }
 
     override fun onDestroy() {
@@ -52,7 +51,6 @@ class WhatsAppNotificationListenerService : NotificationListenerService() {
             val settings = settingsDataStore.settingsFlow.first()
             if (isStandardWhatsApp && !settings.monitorWhatsApp) return@launch
             if (isBusinessWhatsApp && !settings.monitorWhatsAppBusiness) return@launch
-            if (!repository.checkLicense().isSaveAllowed) return@launch
 
             val notification = sbn.notification ?: return@launch
             val extras = notification.extras ?: return@launch

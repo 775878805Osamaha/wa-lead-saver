@@ -39,7 +39,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val context: Context = application.applicationContext
     private val database: AppDatabase = AppDatabase.getDatabase(context)
     private val settingsDataStore: SettingsDataStore = SettingsDataStore(context)
-    val repository: LeadRepository = LeadRepository(context, database, settingsDataStore)
+    val repository: LeadRepository = LeadRepository.forLocalDevice(context, database, settingsDataStore)
 
     val queuedLeads: StateFlow<List<LeadEntity>> = repository.queuedLeads
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptyList())
@@ -222,17 +222,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _isProcessingScan = MutableStateFlow(false)
     val isProcessingScan: StateFlow<Boolean> = _isProcessingScan.asStateFlow()
 
-    val licenseStatus: StateFlow<com.example.data.auth.LicenseStatus> = repository.licenseManager.currentStatus
-
     private val _isRefreshing = MutableStateFlow(false)
     val isRefreshing: StateFlow<Boolean> = _isRefreshing.asStateFlow()
-
-    init {
-        refreshStatuses()
-        viewModelScope.launch {
-            repository.checkLicense()
-        }
-    }
 
     fun refreshDashboardData() {
         viewModelScope.launch {
@@ -254,9 +245,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _isNotificationListenerActive.value = PermissionHelper.isNotificationListenerEnabled(context)
         _hasContactsPermission.value = ContactsHelper.hasContactsPermissions(context)
         _isBatteryOptimizationIgnored.value = PermissionHelper.isBatteryOptimizationIgnored(context)
-        viewModelScope.launch {
-            repository.checkLicense()
-        }
     }
 
     private val _isSavingLeads = MutableStateFlow(false)
@@ -411,21 +399,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun addSelectedToQueue(source: String = "Photo scan") {
         viewModelScope.launch {
-            val license = repository.licenseManager.checkLicense()
-            if (!license.isSaveAllowed) {
-                val errMsg = when (license) {
-                    is com.example.data.auth.LicenseStatus.PendingActivation -> license.message
-                    is com.example.data.auth.LicenseStatus.Stopped -> license.message
-                    is com.example.data.auth.LicenseStatus.Expired -> license.message
-                    is com.example.data.auth.LicenseStatus.DeviceLimitExceeded -> license.message
-                    is com.example.data.auth.LicenseStatus.NotAuthenticated -> license.message
-                    else -> "عملية الحفظ غير مصرح بها."
-                }
-                _userMessage.value = errMsg
-                _scannedNumbers.value = emptyList()
-                return@launch
-            }
-
             val selected = _scannedNumbers.value.filter { it.isSelected }
             var addedCount = 0
             var autoSavedCount = 0

@@ -56,8 +56,6 @@ fun AppTopBar(
     onWhatsAppClick: () -> Unit = {},
     onSettingsClick: () -> Unit = {},
     onSearchClick: () -> Unit = {},
-    onLoginClick: (() -> Unit)? = null,
-    onLogoutClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {

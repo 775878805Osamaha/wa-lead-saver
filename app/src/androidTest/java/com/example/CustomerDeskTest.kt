@@ -41,9 +41,7 @@ class CustomerDeskTest {
         val db = androidx.room.Room.inMemoryDatabaseBuilder(ctx, AppDatabase::class.java).build()
         try {
             val settings = SettingsDataStore(ctx)
-            val repos = List(2) { LeadRepository(ctx, db, settings).apply {
-                licenseManager.testLicenseOverride = com.example.data.auth.LicenseStatus.Active
-            } }
+            val repos = List(2) { LeadRepository.forLocalDevice(ctx, db, settings) }
             runBlocking {
                 val results = List(12) { i ->
                     async(Dispatchers.IO) {

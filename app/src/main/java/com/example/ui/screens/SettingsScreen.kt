@@ -28,7 +28,6 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Contacts
 import androidx.compose.material.icons.filled.GroupRemove
 import androidx.compose.material.icons.filled.NotificationsActive
-import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Tune
@@ -65,8 +64,6 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import com.example.data.auth.AuthState
-import com.example.data.auth.LicenseStatus
 import com.example.data.datastore.AppSettings
 import com.example.util.PermissionHelper
 import com.example.ui.theme.qaNativePalette
@@ -75,8 +72,6 @@ import com.example.ui.theme.QaNativeAppearance
 @Composable
 fun SettingsScreen(
     settings: AppSettings,
-    authState: AuthState? = null,
-    licenseStatus: LicenseStatus? = null,
     onAutoSaveChange: (Boolean) -> Unit,
     onMonitorWhatsAppChange: (Boolean) -> Unit,
     onMonitorWhatsAppBusinessChange: (Boolean) -> Unit,
@@ -84,9 +79,6 @@ fun SettingsScreen(
     onCountryCodeChange: (String) -> Unit,
     onRequestContactsPermission: () -> Unit,
     onOpenSamsungGuide: () -> Unit,
-    onOpenLogin: () -> Unit = {},
-    onOpenAdmin: () -> Unit = {},
-    onLogout: () -> Unit = {},
     isNotificationListenerActiveState: Boolean? = null,
     hasContactsPermissionState: Boolean? = null,
     isBatteryOptimizationIgnoredState: Boolean? = null,
@@ -126,9 +118,6 @@ fun SettingsScreen(
             lifecycleOwner.lifecycle.removeObserver(observer)
         }
     }
-
-    val isAuthenticated = authState is AuthState.AuthenticatedUser || authState is AuthState.AuthenticatedAdmin
-    val isAdmin = authState is AuthState.AuthenticatedAdmin
 
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
         Column(
@@ -357,46 +346,6 @@ fun SettingsScreen(
                         isComplete = null,
                         onClick = onOpenSamsungGuide
                     )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(20.dp))
-
-            // GROUP 4: الحساب وحالة الترخيص
-            SectionHeader(title = "الحساب والترخيص")
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(18.dp),
-                colors = CardDefaults.cardColors(containerColor = qaNativePalette.surface),
-                border = BorderStroke(1.dp, qaNativePalette.border),
-                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
-            ) {
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    if (!isAuthenticated) {
-                        SettingActionItem(
-                            title = "تسجيل الدخول",
-                            description = "سجّل الدخول لتفعيل حفظ العملاء والترخيص",
-                            icon = Icons.Default.Person,
-                            iconTint = qaNativePalette.green,
-                            iconBg = qaNativePalette.greenBg,
-                            isComplete = null,
-                            onClick = onOpenLogin
-                        )
-                    } else {
-                        val userEmail = (authState as? AuthState.AuthenticatedUser)?.profile?.email
-                            ?: (authState as? AuthState.AuthenticatedAdmin)?.profile?.email
-                            ?: "حساب مسجل"
-
-                        SettingActionItem(
-                            title = userEmail,
-                            description = if (isAdmin) "مدير النظام · اضغط لفتح لوحة التحكم" else "حساب نشط · اضغط لتسجيل الخروج",
-                            icon = Icons.Default.Person,
-                            iconTint = qaNativePalette.green,
-                            iconBg = qaNativePalette.greenBg,
-                            isComplete = true,
-                            onClick = if (isAdmin) onOpenAdmin else onLogout
-                        )
-                    }
                 }
             }
 
