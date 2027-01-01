@@ -41,7 +41,7 @@ jobs:
             -storepass:env RELEASE_STORE_PASSWORD -keypass:env RELEASE_KEY_PASSWORD \
             -keyalg RSA -keysize 3072 -validity 10000 -dname 'CN=WA Customers Local Test'
           for attempt in 1 2 3; do
-            if ./gradlew --no-daemon -PwaLocalApk=true :app:testDebugUnitTest :app:assembleRelease :app:assembleReleaseAndroidTest 2>&1 | tee "$RUNNER_TEMP/build.log"; then
+            if ./gradlew --no-daemon -PwaLocalApk=true :app:testReleaseUnitTest :app:assembleRelease :app:assembleReleaseAndroidTest 2>&1 | tee "$RUNNER_TEMP/build.log"; then
               break
             fi
             if [ "$attempt" = 3 ] || ! grep -Eq 'could not resolve plugin artifact|Could not (GET|HEAD|download)|Read timed out|Too Many Requests' "$RUNNER_TEMP/build.log"; then
@@ -51,7 +51,7 @@ jobs:
           done
           python3 - <<'PY'
           import glob, xml.etree.ElementTree as ET
-          suites = [ET.parse(f).getroot() for f in glob.glob("app/build/test-results/testDebugUnitTest/*.xml")]
+          suites = [ET.parse(f).getroot() for f in glob.glob("app/build/test-results/testReleaseUnitTest/*.xml")]
           assert {"com.example.LocalCustomerAccessTest", "com.example.LocalLaunchTest"} <= {s.get("name") for s in suites}
           for k in ("tests","errors","failures","skipped"):
               n = sum(int(s.get(k, 0)) for s in suites)
