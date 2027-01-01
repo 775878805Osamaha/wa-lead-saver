@@ -70,10 +70,23 @@ jobs:
           "$tools/aapt" dump badging WA-Customers-1.1.apk > badging.txt
           grep -E '^(package:|application-label:|sdkVersion:|targetSdkVersion:|launchable-activity:|native-code:)' badging.txt
           grep -q "package: name='com.example.waleadsaver.local' versionCode='2' versionName='1.1'" badging.txt
-          grep -q "launchable-activity: name='com.example.NativeLauncher'" badging.txt
+          # The launcher is an activity-alias. Verify the packaged manifest and
+          # have Android resolve the launch intent on the installed APK below.
+          "$tools/aapt" dump xmltree WA-Customers-1.1.apk AndroidManifest.xml > manifest.txt
+          grep -F 'com.example.NativeLauncher' manifest.txt
+          grep -F 'android.intent.category.LAUNCHER' manifest.txt
           grep -q 'arm64-v8a' badging.txt
           if grep -q '^application-debuggable' badging.txt; then exit 1; fi
           sha256sum WA-Customers-1.1.apk | tee SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: WA-Customers-1.1
+          path: |
+            WA-Customers-1.1.apk
+            SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 3
+          compression-level: 0
       - name: Prepare Android 13 check
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -84,6 +97,8 @@ jobs:
           package=com.example.waleadsaver.local
           sha256sum -c SHA256SUMS.txt
           adb install WA-Customers-1.1.apk
+          adb shell cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -p "$package" | tee launcher.txt
+          grep -Fq 'com.example.NativeLauncher' launcher.txt
           adb install -t local-test.apk
           adb shell am instrument -w -e class com.example.LocalAppTest "$package.test/androidx.test.runner.AndroidJUnitRunner" | tee device.txt
           grep -Fq 'OK (1 test)' device.txt
@@ -100,12 +115,3 @@ jobs:
           arch: x86_64
           disable-animations: true
           script: bash check-android.sh
-      - uses: actions/upload-artifact@v4
-        with:
-          name: WA-Customers-1.1
-          path: |
-            WA-Customers-1.1.apk
-            SHA256SUMS.txt
-          if-no-files-found: error
-          retention-days: 3
-          compression-level: 0
