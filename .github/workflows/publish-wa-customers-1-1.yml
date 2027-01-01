@@ -1,0 +1,68 @@
+name: Publish the verified WA Customers 1.1 APK
+on:
+  push:
+    branches: ['publish/wa-customers-v1.1']
+    paths: ['.github/workflows/publish-wa-customers-1-1.yml']
+permissions:
+  actions: read
+  contents: write
+concurrency: publish-wa-customers-v1-1
+jobs:
+  release:
+    if: github.repository == '775878805Osamaha/wa-lead-saver' && github.event.repository.private == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    env:
+      APK: WA-Customers-1.1.apk
+      APK_HASH: 089deca7d5bf917190c90dd0d324dd0f57f21cb5c93682c506c02fdf797ea100
+      SOURCE_SHA: 9b8c6be2fa0d0a4ae506fc73eaa6f1d9b48de394
+      TAG: wa-customers-v1.1
+    steps:
+      - name: Retrieve the tested build without rebuilding or resigning
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          run="repos/$GITHUB_REPOSITORY/actions/runs/53162923422"
+          test "$(gh api "$run" --jq '.conclusion')" = success
+          test "$(gh api "$run" --jq '.head_sha')" = "$SOURCE_SHA"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/18411421168/zip" > checked.zip
+          echo "f589018697e6b7edd67170a634a1912d9c784ffff7a4e014c9e88c8ab5c183f1  checked.zip" | sha256sum -c -
+          unzip -p checked.zip "$APK" > "$APK"
+          echo "$APK_HASH  $APK" | sha256sum -c -
+          test "$(stat -c %s "$APK")" = 15065974
+      - name: Create a separate public test release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cat > notes.md <<'NOTES'
+          تطبيق أرقام الزبائن لأندرويد. يفتح مباشرةً دون تسجيل الدخول، ويتيح حفظ الأرقام محليًا.
+
+          [تنزيل ملف APK مباشرة للجوال](https://github.com/775878805Osamaha/wa-lead-saver/releases/download/wa-customers-v1.1/WA-Customers-1.1.apk)
+
+          نسخة تجريبية مستقلة ببيانات وأذونات منفصلة. يمكن تثبيتها بجانب النسخة السابقة. لا تحذف النسخة السابقة إذا كانت تحتوي على بيانات تحتاجها.
+
+          معرّف الحزمة `com.example.waleadsaver.local`
+
+          SHA-256 `089deca7d5bf917190c90dd0d324dd0f57f21cb5c93682c506c02fdf797ea100`
+          NOTES
+          gh release create "$TAG" "$APK" --repo "$GITHUB_REPOSITORY" --target "$SOURCE_SHA" \
+            --title "أرقام الزبائن 1.1 — أندرويد بدون تسجيل دخول" --notes-file notes.md \
+            --prerelease --latest=false
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json url,assets,isDraft --jq '{url, isDraft, files: [.assets[] | {name,url,size}]}'
+      - name: Verify the APK using an anonymous mobile download
+        run: |
+          set -euo pipefail
+          url="https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/$APK"
+          for attempt in 1 2 3 4 5; do
+            if curl -q --fail --silent --show-error --location --proto '=https' --proto-redir '=https' \
+                --max-time 75 --user-agent 'Mozilla/5.0 (Linux; Android 13; SM-G981U) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36' \
+                --output mobile.apk --write-out 'Anonymous HTTP %{response_code} | %{size_download} bytes | %{content_type}\n' "$url" && cmp "$APK" mobile.apk; then
+              echo "$APK_HASH  mobile.apk" | sha256sum -c -
+              echo "Verified public mobile APK: $url"
+              exit 0
+            fi
+            sleep 5
+          done
+          exit 1
